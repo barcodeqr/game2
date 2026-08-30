@@ -358,18 +358,50 @@
       100% { box-shadow: 0 6px 0 #990022, 0 0 10px rgba(255,0,85,0.4); }
     }
 
-    /* メディアクエリ修正: 横スクロールさせず縦に積み上げるレイアウトに変更 */
+    /* メディアクエリ修正: スマホ画面でも左右横並びを維持する設定 */
     @media screen and (max-width: 768px) {
+      body {
+        margin: 4px;
+      }
       #slots {
-        flex-direction: column;
+        flex-direction: row;
         flex-wrap: nowrap;
-        overflow-x: visible;
-        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
       }
       .player-container {
-        width: 100%;
-        max-width: 350px;
-        min-width: unset;
+        flex: 1;
+        min-width: 0;
+        max-width: 49%;
+        padding: 6px;
+      }
+      .card {
+        font-size: 0.72rem;
+        padding: 5px;
+      }
+      .img-box {
+        width: 65px;
+        height: 65px;
+      }
+      .item-box {
+        width: 45px;
+        height: 45px;
+      }
+      .stage {
+        gap: 4px;
+      }
+      .btn-pukkuri.btn-sm {
+        padding: 4px 6px;
+        font-size: 11px;
+        margin: 2px 1px;
+      }
+      .num-input {
+        width: 32px;
+        padding: 2px;
+        font-size: 11px;
+      }
+      .load-box {
+        font-size: 11px;
       }
     }
   </style>
@@ -389,17 +421,17 @@
 
   <div id="slots">
     <div class="player-container">
-      <h3 style="margin: 5px 0; font-size: 1.1rem;">プレイヤー 1</h3>
+      <h3 style="margin: 5px 0; font-size: 1.0rem;">プレイヤー 1</h3>
       <div class="stage p1-layout">
         <div class="unit-box">
           <div id="p1-img-box" class="img-box">
-            <span style="color:#888; font-size:11px;">キャラ未設定</span>
+            <span style="color:#888; font-size:10px;">キャラ未設定</span>
           </div>
           <div id="p1-char-stars" class="rarity-stars"></div>
         </div>
         <div class="unit-box">
           <div id="p1-item-box" class="item-box">
-            <span style="color:#888; font-size:10px;">なし</span>
+            <span style="color:#888; font-size:9px;">なし</span>
           </div>
           <div id="p1-item-stars" class="rarity-stars"></div>
         </div>
@@ -416,17 +448,17 @@
     </div>
 
     <div class="player-container">
-      <h3 style="margin: 5px 0; font-size: 1.1rem;">プレイヤー 2</h3>
+      <h3 style="margin: 5px 0; font-size: 1.0rem;">プレイヤー 2</h3>
       <div class="stage p2-layout">
         <div class="unit-box">
           <div id="p2-img-box" class="img-box">
-            <span style="color:#888; font-size:11px;">キャラ未設定</span>
+            <span style="color:#888; font-size:10px;">キャラ未設定</span>
           </div>
           <div id="p2-char-stars" class="rarity-stars"></div>
         </div>
         <div class="unit-box">
           <div id="p2-item-box" class="item-box">
-            <span style="color:#888; font-size:10px;">なし</span>
+            <span style="color:#888; font-size:9px;">なし</span>
           </div>
           <div id="p2-item-stars" class="rarity-stars"></div>
         </div>
@@ -613,7 +645,6 @@
       };
     }
 
-    // よりリアルでかっこいいSVGアイテムデザインに変更
     function getRaritySvgItem(type, rarity) {
       const auraStyles = {
         1: { bg: "#222222", stroke: "#666666" },
@@ -627,12 +658,10 @@
       let pathContent = '';
       
       if (type === 'hp') {
-        // 立体的なリアルハート
         pathContent = `<defs><linearGradient id='hg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#ff6b81'/><stop offset='100%' stop-color='#c0392b'/></linearGradient></defs>` +
                       `<path d='M50 82 C25 60 10 42 10 28 A 18 18 0 0 1 38 17 C45 17 50 24 50 24 C50 24 55 17 62 17 A 18 18 0 0 1 90 28 C90 42 75 60 50 82 Z' fill='url(#hg)' stroke='#fff' stroke-width='2' stroke-linejoin='round'/>` +
                       `<path d='M25 28 A 10 10 0 0 1 35 20' stroke='rgba(255,255,255,0.6)' stroke-width='3' stroke-linecap='round' fill='none'/>`;
       } else if (type === 'atk') {
-        // かっこいい戦闘用ソード（剣）
         pathContent = `<defs><linearGradient id='blg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#e0e0e0'/><stop offset='100%' stop-color='#7f8c8d'/></linearGradient>` +
                       `<linearGradient id='hld' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#f1c40f'/><stop offset='100%' stop-color='#d35400'/></linearGradient></defs>` +
                       `<path d='M46 10 L54 10 L56 65 L50 72 L44 65 Z' fill='url(#blg)' stroke='#fff' stroke-width='1.5'/>` +
@@ -641,25 +670,21 @@
                       `<circle cx='50' cy='83' r='5' fill='url(#hld)' stroke='#fff' stroke-width='1'/>` +
                       `<rect x='47' y='77' width='6' height='8' fill='#b58900'/>`;
       } else if (type === 'def') {
-        // 重厚感のある盾
         pathContent = `<defs><linearGradient id='shg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#3498db'/><stop offset='100%' stop-color='#1b4f72'/></linearGradient></defs>` +
                       `<path d='M50 10 L85 22 V50 C85 72 50 90 50 90 C50 90 15 72 15 50 V22 Z' fill='url(#shg)' stroke='#f39c12' stroke-width='3' stroke-linejoin='round'/>` +
                       `<path d='M50 20 L75 30 V50 C75 66 50 80 50 80 C50 80 25 66 25 50 V30 Z' fill='none' stroke='#fff' stroke-width='1.5' opacity='0.7'/>` +
                       `<circle cx='50' cy='50' r='10' fill='#f39c12' stroke='#fff' stroke-width='1.5'/>`;
       } else if (type === 'spd') {
-        // 疾風の羽つきブーツ（靴）
         pathContent = `<defs><linearGradient id='wng' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#00ffcc'/><stop offset='100%' stop-color='#0083b0'/></linearGradient></defs>` +
                       `<path d='M25 45 C25 45 35 25 55 20 C55 20 45 35 55 45 C65 55 80 55 80 70 C80 82 70 85 55 85 H25 C25 85 20 65 25 45 Z' fill='url(#wng)' stroke='#fff' stroke-width='2'/>` +
                       `<path d='M25 65 H72' stroke='#fff' stroke-width='2'/>` +
                       `<path d='M40 15 C30 10 15 15 15 25 C15 35 30 35 40 25 Z' fill='#fff' opacity='0.8'/>`;
       } else if (type === 'eva') {
-        // 幻想的なリング（指輪）
         pathContent = `<ellipse cx='50' cy='60' rx='25' ry='12' fill='none' stroke='#e0aaff' stroke-width='6'/>` +
                       `<ellipse cx='50' cy='60' rx='25' ry='12' fill='none' stroke='#fff' stroke-width='1' opacity='0.7'/>` +
                       `<polygon points='50,15 62,35 50,45 38,35' fill='#9b5de5' stroke='#fff' stroke-width='1.5'/>` +
                       `<polygon points='50,15 56,35 50,42' fill='#f15bb5'/>`;
       } else if (type === 'crt') {
-        // 輝く必殺の紋章（クリスタル・ジュエル）
         pathContent = `<defs><linearGradient id='crg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#ff007f'/><stop offset='100%' stop-color='#7209b7'/></linearGradient></defs>` +
                       `<polygon points='50,8 78,30 90,65 50,92 10,65 22,30' fill='url(#crg)' stroke='#f72585' stroke-width='3' stroke-linejoin='round'/>` +
                       `<polygon points='50,20 70,36 78,60 50,80 22,60 30,36' fill='none' stroke='#fff' stroke-width='1.5' opacity='0.8'/>` +
@@ -1024,9 +1049,9 @@
 
       if (!player.char) {
         cardEl.innerHTML = "未読み込み";
-        imgBoxEl.innerHTML = `<span style="color:#888; font-size:11px;">キャラ未設定</span>`;
+        imgBoxEl.innerHTML = `<span style="color:#888; font-size:10px;">キャラ未設定</span>`;
         charStarsEl.innerHTML = "";
-        itemBoxEl.innerHTML = `<span style="color:#888; font-size:10px;">なし</span>`;
+        itemBoxEl.innerHTML = `<span style="color:#888; font-size:9px;">なし</span>`;
         itemStarsEl.innerHTML = "";
         return;
       }
@@ -1044,16 +1069,15 @@
         itemBoxEl.innerHTML = `<img src="${i.imageUrl}" class="item-img" title="${i.name} (${i.desc})">`;
         itemStarsEl.innerText = "★".repeat(i.rarity);
       } else {
-        itemBoxEl.innerHTML = `<span style="color:#888; font-size:10px;">なし</span>`;
+        itemBoxEl.innerHTML = `<span style="color:#888; font-size:9px;">なし</span>`;
         itemStarsEl.innerText = "";
       }
 
-      let html = `${noTag}<b>名前: ${c.name}</b><br>` +
-                 `HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''} | ` +
-                 `攻撃: ${c.atk} | 防御: ${c.def} | 素早さ: ${c.spd}`;
+      let html = `${noTag}<b>${c.name}</b><br>` +
+                 `HP:<span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span>|攻:${c.atk}|防:${c.def}|速:${c.spd}`;
       
       if (i) {
-        html += `<br><small style="color:#4cc9f0;">装備: ${i.name} [${i.desc}]</small>`;
+        html += `<br><small style="color:#4cc9f0;">装備:${i.name}</small>`;
       }
       cardEl.innerHTML = html;
     }
