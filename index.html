@@ -81,11 +81,11 @@
       word-break: break-all;
     }
     
+    /* ステータス行を縦並び（ブロック）にするためのスタイル */
     .card-line {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 4px;
+      display: block;
+      margin-bottom: 2px;
+      line-height: 1.4;
     }
 
     .stage {
@@ -877,7 +877,7 @@
       registeredPresets.forEach(p => {
         const itemInfo = p.item ? ` ＋ [${p.item.name}]` : " (アイテムなし)";
         const deleteBtnHtml = isDeleteMode 
-          ? `<button class="btn-delete-item" onclick="deletePresetItem(${p.id})" title="この登録を削除">✕</button>` 
+          ? `<button class="btn-delete-item" onclick="deletePresetItem(${p.id})" title="this entry delete">✕</button>` 
           : '';
 
         html += `<div class="preset-item">` +
@@ -1085,7 +1085,6 @@
       const i = player.item;
       const totalHp = c.hp + (i ? i.hp : 0);
       
-      // No.部分を完全にインラインブロックとして扱い、崩れないように調整
       const noTag = player.presetId ? `<span style="color:#00ffcc; font-weight:bold; white-space:nowrap;">[No.${player.presetId}]</span> ` : '';
 
       imgBoxEl.className = "img-box";
@@ -1100,11 +1099,13 @@
         itemStarsEl.innerText = "";
       }
 
-      // スマホで段落ちしないよう flex と white-space を適用した行構成に調整
+      // 各ステータスを個別の .card-line（ブロック要素）に分割し、1行ずつ縦に表示するように修正
       let html = `<div class="card-line">${noTag}<b>名前: ${c.name}</b></div>` +
                  `<div class="card-line"><small style="color:#aaa;">コード: ${c.code}</small></div>` +
                  `<div class="card-line">HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''}</div>` +
-                 `<div class="card-line">攻: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''} / 防: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''} / 速: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}</div>`;
+                 `<div class="card-line">攻撃力: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''}</div>` +
+                 `<div class="card-line">防御力: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''}</div>` +
+                 `<div class="card-line">素早さ: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}</div>`;
       
       if (i) {
         html += `<div class="card-line" style="margin-top:2px;"><small style="color:#4cc9f0; white-space:nowrap;">装備: ${i.name} [${i.desc}]</small></div>`;
