@@ -1072,12 +1072,12 @@
         itemStarsEl.innerText = "";
       }
 
-      // 名前、ネームコード、各ステータスと(+UP値)、装備情報、アイテムコードの追加表示
+      // HP・攻撃力・防御力・素早さなどの文字を縦に改行して1つづつ表示するよう修正
       let html = `${noTag}<b>名前: ${c.name}</b><br>` +
                  `<small style="color:#aaa;">ネームコード: ${c.code}</small><br>` +
-                 `HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''} | ` +
-                 `攻: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''} | ` +
-                 `防: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''} | ` +
+                 `HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''}<br>` +
+                 `攻: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''}<br>` +
+                 `防: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''}<br>` +
                  `速: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}`;
       
       if (i) {
