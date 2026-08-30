@@ -211,12 +211,15 @@
     }
 
     .preset-log { background: #181818; color: #fff; padding: 10px; max-height: 240px; overflow-y: auto; text-align: left; font-family: monospace; max-width: 600px; margin: 10px auto; border-radius: 8px; border: 1px solid #444; font-size: 13px; }
+    
+    /* 登録済みコード一覧（登録・戦績ログ）の項目をスマホなどでも1列表示にするための調整 */
     .preset-item { 
       border-bottom: 1px dashed #333; 
       padding: 6px 0; 
       display: flex; 
       justify-content: space-between; 
       align-items: center; 
+      flex-wrap: wrap; /* 画面幅が狭い場合に要素が崩れず1列（縦積み）に落ちるように調整 */
     }
     .preset-item:last-child { border-bottom: none; }
 
@@ -353,6 +356,23 @@
       0% { box-shadow: 0 8px 0 #990022, 0 0 15px rgba(255,0,85,0.4); }
       50% { box-shadow: 0 8px 0 #990022, 0 0 30px rgba(255,204,0,0.8); }
       100% { box-shadow: 0 8px 0 #990022, 0 0 15px rgba(255,0,85,0.4); }
+    }
+
+    /* メディアクエリ: スマホなどの画面幅が狭い環境向けの設定 */
+    @media screen and (max-width: 768px) {
+      /* プレイヤー1とプレイヤー2を上下配置から左右（横並び）に強制変更 */
+      #slots {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        justify-content: flex-start;
+        padding-bottom: 10px;
+      }
+      .player-container {
+        min-width: 260px;
+        max-width: 300px;
+        flex: 0 0 auto;
+      }
     }
   </style>
 </head>
