@@ -7,13 +7,15 @@
   <!-- ZXing ライブラリを読み込み -->
   <script src="https://unpkg.com/@zxing/library@latest"></script>
   <style>
-    body { font-family: sans-serif; background: #1a1a1a; color: #fff; margin: 20px; text-align: center; }
+    body { font-family: sans-serif; background: #1a1a1a; color: #fff; margin: 10px; text-align: center; }
+    
+    h1 { font-size: 1.5rem; margin: 10px 0; }
     
     #interactive.viewport {
       width: 100%;
-      max-width: 400px;
-      height: 250px;
-      margin: 0 auto 10px;
+      max-width: 350px;
+      height: 180px;
+      margin: 0 auto 5px;
       overflow: hidden;
       position: relative;
       background: #000;
@@ -53,29 +55,29 @@
     #slots {
       display: flex;
       justify-content: center;
-      gap: 20px;
+      gap: 10px;
       max-width: 900px;
       margin: 0 auto;
       flex-wrap: wrap;
     }
     .player-container {
       flex: 1;
-      min-width: 300px;
-      max-width: 420px;
+      min-width: 280px;
+      max-width: 400px;
       background: #2a2a2a;
-      padding: 15px;
-      border-radius: 16px;
-      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 8px 16px rgba(0,0,0,0.5);
+      padding: 10px;
+      border-radius: 12px;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 4px 10px rgba(0,0,0,0.5);
     }
 
-    .card { background: #333; border: 1px solid #444; border-radius: 8px; padding: 10px; margin: 10px 0; text-align: left; }
+    .card { background: #333; border: 1px solid #444; border-radius: 8px; padding: 8px; margin: 6px 0; text-align: left; font-size: 0.9rem; }
     
     .stage {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 15px;
-      margin-bottom: 10px;
+      gap: 10px;
+      margin-bottom: 5px;
     }
     
     .stage.p1-layout { flex-direction: row-reverse; }
@@ -89,14 +91,14 @@
 
     .img-box {
       position: relative;
-      width: 120px;
-      height: 120px;
+      width: 90px;
+      height: 90px;
       background: #222;
-      border-radius: 12px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
-      border: 4px solid #48bb78;
+      border: 3px solid #48bb78;
       transition: border-color 0.3s ease;
       box-sizing: border-box;
       box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
@@ -112,7 +114,7 @@
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      font-size: 32px;
+      font-size: 26px;
       font-weight: 900;
       font-family: sans-serif;
       text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
@@ -123,11 +125,11 @@
     .result-overlay.lose { color: #feb2b2; }
 
     .item-box {
-      width: 75px;
-      height: 75px;
+      width: 60px;
+      height: 60px;
       background: #222;
       border: 2px dashed #666;
-      border-radius: 12px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -137,12 +139,12 @@
     }
 
     .rarity-stars {
-      font-size: 14px;
+      font-size: 12px;
       color: #ffd700;
-      margin-top: 4px;
+      margin-top: 2px;
       font-weight: bold;
-      letter-spacing: 2px;
-      height: 18px;
+      letter-spacing: 1px;
+      height: 16px;
       text-shadow: 0 0 5px rgba(255,215,0,0.8);
     }
 
@@ -158,22 +160,22 @@
     
     @keyframes attack-r {
       0% { transform: translateX(0); }
-      50% { transform: translateX(120px); }
+      50% { transform: translateX(80px); }
       100% { transform: translateX(0); }
     }
     @keyframes attack-l {
       0% { transform: translateX(0); }
-      50% { transform: translateX(-120px); }
+      50% { transform: translateX(-80px); }
       100% { transform: translateX(0); }
     }
 
     .shake { animation: shake-anim 0.4s ease-in-out; }
     @keyframes shake-anim {
       0% { transform: translate(0, 0); }
-      20% { transform: translate(-12px, 0); }
-      40% { transform: translate(12px, 0); }
-      60% { transform: translate(-8px, 0); }
-      80% { transform: translate(8px, 0); }
+      20% { transform: translate(-10px, 0); }
+      40% { transform: translate(10px, 0); }
+      60% { transform: translate(-6px, 0); }
+      80% { transform: translate(6px, 0); }
       100% { transform: translate(0, 0); }
     }
 
@@ -182,7 +184,7 @@
       top: 10%;
       left: 50%;
       transform: translate(-50%, 0);
-      font-size: 24px;
+      font-size: 20px;
       font-weight: 900;
       color: #ff3333;
       text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
@@ -192,7 +194,7 @@
       z-index: 10;
     }
     .damage-pop.miss { color: #3399ff; }
-    .damage-pop.crit { color: #ffcc00; font-size: 28px; }
+    .damage-pop.crit { color: #ffcc00; font-size: 24px; }
     
     @keyframes pop-anim {
       0% { opacity: 0; transform: translate(-50%, 10px) scale(0.5); }
@@ -205,23 +207,25 @@
     .hp-dead    { color: #f56565; font-weight: bold; }
 
     /* 対戦ログは非表示 */
-    .battle-log { 
-      display: none; 
-      background: #000; color: #00ff66; padding: 10px; height: 160px; overflow-y: scroll; text-align: left; font-family: monospace; max-width: 600px; margin: 10px auto; border-radius: 8px; border: 1px solid #333; 
-    }
+    .battle-log { display: none; }
 
-    .preset-log { background: #181818; color: #fff; padding: 10px; max-height: 240px; overflow-y: auto; text-align: left; font-family: monospace; max-width: 600px; margin: 10px auto; border-radius: 8px; border: 1px solid #444; font-size: 13px; }
+    .preset-log { background: #181818; color: #fff; padding: 8px; max-height: 180px; overflow-y: auto; text-align: left; font-family: monospace; max-width: 600px; margin: 5px auto; border-radius: 8px; border: 1px solid #444; font-size: 12px; }
     
-    /* 登録済みコード一覧（登録・戦績ログ）の項目をスマホなどでも1列表示にするための調整 */
+    /* 登録済みコード一覧（登録・戦績ログ）の項目をスマホなどでも1列（縦積み）表示にするための調整 */
     .preset-item { 
       border-bottom: 1px dashed #333; 
       padding: 6px 0; 
       display: flex; 
       justify-content: space-between; 
       align-items: center; 
-      flex-wrap: wrap; /* 画面幅が狭い場合に要素が崩れず1列（縦積み）に落ちるように調整 */
+      flex-wrap: nowrap;
     }
-    .preset-item:last-child { border-bottom: none; }
+    
+    .preset-item-content {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
 
     /* 個別削除ボタンのスタイル */
     .btn-delete-item {
@@ -242,94 +246,94 @@
     }
 
     .num-input {
-      width: 50px;
-      padding: 6px;
+      width: 45px;
+      padding: 4px;
       border-radius: 4px;
       border: 1px solid #555;
       background: #333;
       color: #fff;
       text-align: center;
-      font-size: 14px;
+      font-size: 13px;
     }
 
     .load-box {
-      margin-top: 10px;
-      padding-top: 10px;
+      margin-top: 6px;
+      padding-top: 6px;
       border-top: 1px dashed #444;
     }
 
     .btn-pukkuri {
       display: inline-block;
-      padding: 10px 20px;
-      font-size: 15px;
+      padding: 8px 16px;
+      font-size: 14px;
       font-weight: bold;
       color: #fff;
       background: linear-gradient(to bottom, #4cafff 0%, #0072ce 100%);
       border: none;
-      border-radius: 25px;
-      box-shadow: 0 5px 0 #004b8d, 0 8px 10px rgba(0,0,0,0.3);
+      border-radius: 20px;
+      box-shadow: 0 4px 0 #004b8d, 0 6px 8px rgba(0,0,0,0.3);
       text-shadow: 0 -1px 1px rgba(0,0,0,0.3);
       cursor: pointer;
-      margin: 6px;
+      margin: 4px;
       transition: all 0.1s ease;
       outline: none;
       user-select: none;
     }
     .btn-pukkuri:hover { background: linear-gradient(to bottom, #63bbfd 0%, #1882db 100%); }
-    .btn-pukkuri:active { transform: translateY(4px); box-shadow: 0 1px 0 #004b8d, 0 3px 5px rgba(0,0,0,0.3); }
+    .btn-pukkuri:active { transform: translateY(3px); box-shadow: 0 1px 0 #004b8d, 0 2px 4px rgba(0,0,0,0.3); }
     .btn-pukkuri:disabled {
       background: linear-gradient(to bottom, #555, #333);
-      box-shadow: 0 3px 0 #222;
+      box-shadow: 0 2px 0 #222;
       opacity: 0.5;
       cursor: not-allowed;
     }
 
     .btn-danger {
       background: linear-gradient(to bottom, #ff5555 0%, #c0392b 100%);
-      box-shadow: 0 5px 0 #84251a, 0 8px 10px rgba(0,0,0,0.3);
+      box-shadow: 0 4px 0 #84251a, 0 6px 8px rgba(0,0,0,0.3);
     }
     .btn-danger:hover { background: linear-gradient(to bottom, #ff6b6b 0%, #d63031 100%); }
     .btn-danger:active { box-shadow: 0 1px 0 #84251a; }
 
     .btn-sm {
-      padding: 6px 14px;
-      font-size: 13px;
+      padding: 4px 10px;
+      font-size: 12px;
     }
 
     .btn-reset {
       display: inline-block;
-      padding: 16px 30px;
-      font-size: 20px;
+      padding: 10px 20px;
+      font-size: 16px;
       font-weight: bold;
       color: #fff;
       background: linear-gradient(to bottom, #718096 0%, #4a5568 100%);
       border: 2px solid #cbd5e0;
-      border-radius: 50px;
-      box-shadow: 0 6px 0 #2d3748, 0 8px 15px rgba(0,0,0,0.4);
+      border-radius: 30px;
+      box-shadow: 0 4px 0 #2d3748, 0 6px 10px rgba(0,0,0,0.4);
       cursor: pointer;
-      margin: 15px 5px;
+      margin: 8px 4px;
       transition: all 0.15s ease;
       outline: none;
     }
     .btn-reset:hover { background: linear-gradient(to bottom, #a0aec0 0%, #718096 100%); }
-    .btn-reset:active { transform: translateY(4px); box-shadow: 0 2px 0 #2d3748; }
+    .btn-reset:active { transform: translateY(3px); box-shadow: 0 1px 0 #2d3748; }
 
     .btn-battle-cool {
       display: inline-block;
-      padding: 16px 45px;
-      font-size: 24px;
+      padding: 12px 30px;
+      font-size: 18px;
       font-weight: 900;
       font-family: 'Arial Black', sans-serif;
-      letter-spacing: 2px;
+      letter-spacing: 1px;
       color: #fff;
       background: linear-gradient(135deg, #ff0055 0%, #ff5500 50%, #ffcc00 100%);
       background-size: 200% 200%;
-      border: 3px solid #fff;
-      border-radius: 50px;
-      box-shadow: 0 8px 0 #990022, 0 12px 20px rgba(255,0,85,0.5), inset 0 2px 3px rgba(255,255,255,0.6);
+      border: 2px solid #fff;
+      border-radius: 30px;
+      box-shadow: 0 6px 0 #990022, 0 8px 15px rgba(255,0,85,0.5), inset 0 2px 3px rgba(255,255,255,0.6);
       text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
       cursor: pointer;
-      margin: 15px 5px;
+      margin: 8px 4px;
       transition: all 0.15s ease;
       animation: pulse-glow 2s infinite ease-in-out;
       outline: none;
@@ -337,40 +341,39 @@
     .btn-battle-cool:hover {
       background-position: right center;
       transform: scale(1.05);
-      box-shadow: 0 10px 0 #990022, 0 15px 25px rgba(255,85,0,0.7), inset 0 2px 3px rgba(255,255,255,0.8);
+      box-shadow: 0 8px 0 #990022, 0 10px 20px rgba(255,85,0,0.7), inset 0 2px 3px rgba(255,255,255,0.8);
     }
     .btn-battle-cool:active {
-      transform: translateY(6px) scale(0.98);
-      box-shadow: 0 2px 0 #990022, 0 5px 10px rgba(255,0,85,0.4);
+      transform: translateY(4px) scale(0.98);
+      box-shadow: 0 2px 0 #990022, 0 3px 6px rgba(255,0,85,0.4);
     }
     .btn-battle-cool:disabled {
       background: linear-gradient(to bottom, #555, #333);
       border-color: #666;
-      box-shadow: 0 5px 0 #222;
+      box-shadow: 0 3px 0 #222;
       animation: none;
       opacity: 0.5;
       cursor: not-allowed;
     }
 
     @keyframes pulse-glow {
-      0% { box-shadow: 0 8px 0 #990022, 0 0 15px rgba(255,0,85,0.4); }
-      50% { box-shadow: 0 8px 0 #990022, 0 0 30px rgba(255,204,0,0.8); }
-      100% { box-shadow: 0 8px 0 #990022, 0 0 15px rgba(255,0,85,0.4); }
+      0% { box-shadow: 0 6px 0 #990022, 0 0 10px rgba(255,0,85,0.4); }
+      50% { box-shadow: 0 6px 0 #990022, 0 0 20px rgba(255,204,0,0.8); }
+      100% { box-shadow: 0 6px 0 #990022, 0 0 10px rgba(255,0,85,0.4); }
     }
 
     /* メディアクエリ: スマホなどの画面幅が狭い環境向けの設定 */
     @media screen and (max-width: 768px) {
-      /* プレイヤー1とプレイヤー2を上下配置から左右（横並び）に強制変更 */
       #slots {
         flex-direction: row;
         flex-wrap: nowrap;
         overflow-x: auto;
         justify-content: flex-start;
-        padding-bottom: 10px;
+        padding-bottom: 5px;
       }
       .player-container {
         min-width: 260px;
-        max-width: 300px;
+        max-width: 280px;
         flex: 0 0 auto;
       }
     }
@@ -385,17 +388,17 @@
     <canvas id="overlay-canvas"></canvas>
     <div class="scan-guide"></div>
   </div>
-  <p id="scan-status" style="font-weight: bold; font-size: 1.1em; color: #00ffcc;">読取ボタンを押してスキャンを開始してください。</p>
+  <p id="scan-status" style="font-weight: bold; font-size: 0.95rem; color: #00ffcc; margin: 8px 0;">読取ボタンを押してスキャンを開始してください。</p>
 
-  <hr style="border-color:#444;">
+  <hr style="border-color:#444; margin: 8px 0;">
 
   <div id="slots">
     <div class="player-container">
-      <h3>プレイヤー 1</h3>
+      <h3 style="margin: 5px 0; font-size: 1.1rem;">プレイヤー 1</h3>
       <div class="stage p1-layout">
         <div class="unit-box">
           <div id="p1-img-box" class="img-box">
-            <span style="color:#888; font-size:12px;">キャラ未設定</span>
+            <span style="color:#888; font-size:11px;">キャラ未設定</span>
           </div>
           <div id="p1-char-stars" class="rarity-stars"></div>
         </div>
@@ -407,8 +410,8 @@
         </div>
       </div>
       <div id="p1-card" class="card">未読み込み</div>
-      <button class="btn-pukkuri" onclick="triggerScan('p1_char')">キャラ読取</button>
-      <button id="p1-item-btn" class="btn-pukkuri" onclick="triggerScan('p1_item')" disabled>アイテム読取</button>
+      <button class="btn-pukkuri btn-sm" onclick="triggerScan('p1_char')">キャラ読取</button>
+      <button id="p1-item-btn" class="btn-pukkuri btn-sm" onclick="triggerScan('p1_item')" disabled>アイテム読取</button>
       
       <div class="load-box">
         <label>No. </label>
@@ -418,11 +421,11 @@
     </div>
 
     <div class="player-container">
-      <h3>プレイヤー 2</h3>
+      <h3 style="margin: 5px 0; font-size: 1.1rem;">プレイヤー 2</h3>
       <div class="stage p2-layout">
         <div class="unit-box">
           <div id="p2-img-box" class="img-box">
-            <span style="color:#888; font-size:12px;">キャラ未設定</span>
+            <span style="color:#888; font-size:11px;">キャラ未設定</span>
           </div>
           <div id="p2-char-stars" class="rarity-stars"></div>
         </div>
@@ -434,8 +437,8 @@
         </div>
       </div>
       <div id="p2-card" class="card">未読み込み</div>
-      <button class="btn-pukkuri" onclick="triggerScan('p2_char')">キャラ読取</button>
-      <button id="p2-item-btn" class="btn-pukkuri" onclick="triggerScan('p2_item')" disabled>アイテム読取</button>
+      <button class="btn-pukkuri btn-sm" onclick="triggerScan('p2_char')">キャラ読取</button>
+      <button id="p2-item-btn" class="btn-pukkuri btn-sm" onclick="triggerScan('p2_item')" disabled>アイテム読取</button>
 
       <div class="load-box">
         <label>No. </label>
@@ -445,12 +448,13 @@
     </div>
   </div>
 
-  <br>
-  <button id="battle-btn" class="btn-battle-cool" onclick="startBattle()" disabled>⚔️ 対戦開始！ ⚔️</button>
-  <button id="reset-btn" class="btn-reset" onclick="resetAll()">🔄 リセット</button>
+  <div>
+    <button id="battle-btn" class="btn-battle-cool" onclick="startBattle()" disabled>⚔️ 対戦開始！ ⚔️</button>
+    <button id="reset-btn" class="btn-reset" onclick="resetAll()">🔄 リセット</button>
+  </div>
 
-  <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:10px;">
-    <h3 style="margin:0;">登録済みコード一覧（登録・戦績ログ）</h3>
+  <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:5px;">
+    <h3 style="margin:0; font-size: 1rem;">登録済のコード一覧（登録・戦績ログ）</h3>
     <button id="log-delete-main-btn" class="btn-pukkuri btn-danger btn-sm" onclick="handleDeleteMainBtn()">削除</button>
   </div>
   <div id="preset-log" class="preset-log">登録されたコードはまだありません。</div>
@@ -475,11 +479,9 @@
     let p1 = { char: null, item: null, presetId: null };
     let p2 = { char: null, item: null, presetId: null };
 
-    // 登録ログデータ管理
-    let registeredPresets = []; // { id, char, item, wins, losses }
-    let isDeleteMode = false;   // 個別削除モードフラグ
+    let registeredPresets = []; 
+    let isDeleteMode = false;   
 
-    // ZXing Scanner variables
     let codeReader = null;
     let videoElement = null;
     let overlayCanvas = null;
@@ -600,12 +602,15 @@
       const eva = ((h >> 8) % 15) / 100;
       const crt = ((h >> 10) % 20) / 100;
 
-      const totalScore = hp + atk + def + spd;
+      // 【星数計算の修正】 HPは2分の1で計算し、その他はそのままのトータル数で決定
+      const adjustedHpForScore = hp / 2;
+      const totalScore = adjustedHpForScore + atk + def + spd;
+      
       let rarity = 1;
-      if (totalScore >= 16500) rarity = 5;
-      else if (totalScore >= 14500) rarity = 4;
-      else if (totalScore >= 12500) rarity = 3;
-      else if (totalScore >= 10500) rarity = 2;
+      if (totalScore >= 14000) rarity = 5;
+      else if (totalScore >= 12000) rarity = 4;
+      else if (totalScore >= 10000) rarity = 3;
+      else if (totalScore >= 8000) rarity = 2;
 
       return {
         code: code, name: name,
@@ -685,7 +690,6 @@
       return item;
     }
 
-    // 読み込まれたキャラクター/アイテムをログに登録する処理
     function saveOrUpdatePreset(playerKey) {
       const targetObj = (playerKey === 'p1') ? p1 : p2;
       if (!targetObj.char) return;
@@ -693,7 +697,6 @@
       const charCode = targetObj.char.code;
       const itemCode = targetObj.item ? targetObj.item.code : null;
 
-      // すでに同じキャラ＆アイテムの組み合わせが登録済みか探す
       let existing = registeredPresets.find(p => 
         p.char.code === charCode && ((!p.item && !itemCode) || (p.item && p.item.code === itemCode))
       );
@@ -716,7 +719,6 @@
       renderPresetLog();
     }
 
-    // ナンバー指定でセットを呼び出す
     function loadByNumber(playerKey) {
       const inputEl = document.getElementById(`${playerKey}-num-input`);
       const num = parseInt(inputEl.value, 10);
@@ -744,17 +746,14 @@
       updateUI();
     }
 
-    // --- 削除機能まわりの処理 ---
     function handleDeleteMainBtn() {
       if (isDeleteMode) {
-        // 削除終了を押した場合
         isDeleteMode = false;
         const mainBtn = document.getElementById('log-delete-main-btn');
         mainBtn.innerText = "削除";
         mainBtn.classList.add('btn-danger');
         renderPresetLog();
       } else {
-        // 通常の削除ボタンを押した場合、モーダルを開く
         document.getElementById('delete-modal').style.display = 'flex';
       }
     }
@@ -787,11 +786,8 @@
       }
     }
 
-    // 登録された個別コードの削除処理
     function deletePresetItem(presetId) {
       registeredPresets = registeredPresets.filter(p => p.id !== presetId);
-      
-      // プレイヤーが削除対象を呼び出していた場合はクリア
       if (p1.presetId === presetId) p1.presetId = null;
       if (p2.presetId === presetId) p2.presetId = null;
 
@@ -813,9 +809,10 @@
           ? `<button class="btn-delete-item" onclick="deletePresetItem(${p.id})" title="この登録を削除">✕</button>` 
           : '';
 
+        // 【文字の2列表示解消】情報を1行のなかにまとめることでスマホ等でも縦方向で崩れないように調整
         html += `<div class="preset-item">` +
-                `<div>` +
-                `<b>[No.${p.id}]</b> ${p.char.name}${itemInfo} | ` +
+                `<div class="preset-item-content">` +
+                `<span><b>[No.${p.id}]</b> ${p.char.name}${itemInfo}</span>` +
                 `<span style="color:#00ffcc;">戦績: ${p.wins}勝 ${p.losses}敗</span>` +
                 `</div>` +
                 deleteBtnHtml +
@@ -964,7 +961,7 @@
 
             if (scanTarget === 'p1_char') {
               p1.char = generateCharacter(code);
-              p1.presetId = null; // 読み取り直後は未登録ID状態
+              p1.presetId = null; 
             }
             if (scanTarget === 'p1_item') {
               p1.item = generateItem(code);
@@ -1007,7 +1004,7 @@
 
       if (!player.char) {
         cardEl.innerHTML = "未読み込み";
-        imgBoxEl.innerHTML = `<span style="color:#888; font-size:12px;">キャラ未設定</span>`;
+        imgBoxEl.innerHTML = `<span style="color:#888; font-size:11px;">キャラ未設定</span>`;
         charStarsEl.innerHTML = "";
         itemBoxEl.innerHTML = `<span style="color:#888; font-size:10px;">なし</span>`;
         itemStarsEl.innerHTML = "";
@@ -1032,15 +1029,11 @@
       }
 
       let html = `${noTag}<b>名前: ${c.name}</b><br>` +
-                 `<small>ネームコード: ${c.code}</small><br>` +
-                 `HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''}<br>` +
-                 `攻撃力: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''}<br>` +
-                 `防御力: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''}<br>` +
-                 `素早さ: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}`;
+                 `HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''} | ` +
+                 `攻撃: ${c.atk} | 防御: ${c.def} | 素早さ: ${c.spd}`;
       
       if (i) {
-        html += `<br><small style="color:#4cc9f0;">装備: ${i.name} [${i.desc}]</small>` +
-                `<br><small style="color:#aaa;">アイテムコード: ${i.code}</small>`;
+        html += `<br><small style="color:#4cc9f0;">装備: ${i.name} [${i.desc}]</small>`;
       }
       cardEl.innerHTML = html;
     }
@@ -1145,7 +1138,6 @@
       }
     }
 
-    // 勝敗データの記録処理（対戦開始時のプレイヤー・アイテムの構成でログ更新）
     function recordWinLoss(winnerKey) {
       if (winnerKey === 'p1') {
         if (p1.presetId) {
@@ -1172,12 +1164,10 @@
     function startBattle() {
       initAudio();
 
-      // 戦闘開始時に登録コードへ追加・確定
       saveOrUpdatePreset('p1');
       saveOrUpdatePreset('p2');
       updateUI();
       
-      // ボタン連打防止
       document.getElementById('battle-btn').disabled = true;
       document.getElementById('scan-status').innerText = "対戦中！！";
 
@@ -1216,9 +1206,7 @@
             document.getElementById('scan-status').innerText = "引き分け！";
           }
 
-          // 対戦終了後に再度「対戦開始」ボタンを押せるように復帰
           document.getElementById('battle-btn').disabled = false;
-          log.scrollTop = log.scrollHeight;
           return;
         }
 
@@ -1251,7 +1239,6 @@
 
         turn = (turn === 1) ? 2 : 1;
         turnCount++;
-        log.scrollTop = log.scrollHeight;
       }, 1200);
     }
   </script>
