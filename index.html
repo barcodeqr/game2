@@ -378,6 +378,7 @@
       body {
         margin: 4px;
       }
+      /* スマホ画面でも横並び（2カラム）を維持するための設定 */
       #slots {
         flex-direction: row;
         flex-wrap: nowrap;
@@ -391,7 +392,7 @@
         padding: 6px;
       }
       .card {
-        font-size: 0.7rem;
+        font-size: 0.65rem; /* スマホで収まりやすいよう文字サイズを微調整 */
         padding: 5px;
       }
       .img-box {
@@ -1085,7 +1086,8 @@
       const i = player.item;
       const totalHp = c.hp + (i ? i.hp : 0);
       
-      const noTag = player.presetId ? `<span style="color:#00ffcc; font-weight:bold; white-space:nowrap;">[No.${player.presetId}]</span> ` : '';
+      // 1. 名前の上に単独で [No.～] を表示するためのHTMLパーツ
+      const noTag = player.presetId ? `<div class="card-line" style="color:#00ffcc; font-weight:bold;">[No.${player.presetId}]</div>` : '';
 
       imgBoxEl.className = "img-box";
       imgBoxEl.innerHTML = `<img src="${c.imageUrl}" class="char-img" alt="${c.name}">`;
@@ -1099,8 +1101,9 @@
         itemStarsEl.innerText = "";
       }
 
-      // 各ステータスを個別の .card-line（ブロック要素）に分割し、1行ずつ縦に表示するように修正
-      let html = `<div class="card-line">${noTag}<b>名前: ${c.name}</b></div>` +
+      // 2. ステータス部分をすべて縦に改行して1つずつ表示、および装備の下に「装備コード：～」を追加
+      let html = noTag +
+                 `<div class="card-line"><b>名前: ${c.name}</b></div>` +
                  `<div class="card-line"><small style="color:#aaa;">コード: ${c.code}</small></div>` +
                  `<div class="card-line">HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''}</div>` +
                  `<div class="card-line">攻撃力: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''}</div>` +
@@ -1108,7 +1111,8 @@
                  `<div class="card-line">素早さ: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}</div>`;
       
       if (i) {
-        html += `<div class="card-line" style="margin-top:2px;"><small style="color:#4cc9f0; white-space:nowrap;">装備: ${i.name} [${i.desc}]</small></div>`;
+        html += `<div class="card-line" style="margin-top:2px;"><small style="color:#4cc9f0;">装備: ${i.name} [${i.desc}]</small></div>` +
+                `<div class="card-line"><small style="color:#4cc9f0;">装備コード: ${i.code}</small></div>`;
       }
       cardEl.innerHTML = html;
     }
