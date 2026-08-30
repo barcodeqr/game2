@@ -206,12 +206,10 @@
     .hp-warning { color: #ecc94b; font-weight: bold; }
     .hp-dead    { color: #f56565; font-weight: bold; }
 
-    /* 対戦ログは非表示 */
     .battle-log { display: none; }
 
     .preset-log { background: #181818; color: #fff; padding: 8px; max-height: 180px; overflow-y: auto; text-align: left; font-family: monospace; max-width: 600px; margin: 5px auto; border-radius: 8px; border: 1px solid #444; font-size: 12px; }
     
-    /* 登録済みコード一覧（登録・戦績ログ）の項目をスマホなどでも1列（縦積み）表示にするための調整 */
     .preset-item { 
       border-bottom: 1px dashed #333; 
       padding: 6px 0; 
@@ -227,7 +225,6 @@
       width: 100%;
     }
 
-    /* 個別削除ボタンのスタイル */
     .btn-delete-item {
       background: #dc3545; color: #fff; border: none; border-radius: 50%;
       width: 22px; height: 22px; font-weight: bold; font-size: 12px; cursor: pointer;
@@ -235,7 +232,6 @@
     }
     .btn-delete-item:hover { background: #bd2130; }
 
-    /* モーダルダイアログのスタイル */
     .modal-overlay {
       display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
       background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center;
@@ -362,19 +358,18 @@
       100% { box-shadow: 0 6px 0 #990022, 0 0 10px rgba(255,0,85,0.4); }
     }
 
-    /* メディアクエリ: スマホなどの画面幅が狭い環境向けの設定 */
+    /* メディアクエリ修正: 横スクロールさせず縦に積み上げるレイアウトに変更 */
     @media screen and (max-width: 768px) {
       #slots {
-        flex-direction: row;
+        flex-direction: column;
         flex-wrap: nowrap;
-        overflow-x: auto;
-        justify-content: flex-start;
-        padding-bottom: 5px;
+        overflow-x: visible;
+        align-items: center;
       }
       .player-container {
-        min-width: 260px;
-        max-width: 280px;
-        flex: 0 0 auto;
+        width: 100%;
+        max-width: 350px;
+        min-width: unset;
       }
     }
   </style>
@@ -602,7 +597,6 @@
       const eva = ((h >> 8) % 15) / 100;
       const crt = ((h >> 10) % 20) / 100;
 
-      // 【星数計算の修正】 HPは2分の1で計算し、その他はそのままのトータル数で決定
       const adjustedHpForScore = hp / 2;
       const totalScore = adjustedHpForScore + atk + def + spd;
       
@@ -619,6 +613,7 @@
       };
     }
 
+    // よりリアルでかっこいいSVGアイテムデザインに変更
     function getRaritySvgItem(type, rarity) {
       const auraStyles = {
         1: { bg: "#222222", stroke: "#666666" },
@@ -632,17 +627,43 @@
       let pathContent = '';
       
       if (type === 'hp') {
-        pathContent = `<path d='M50 85 C20 58 5 38 5 23 A 20 20 0 0 1 50 13 A 20 20 0 0 1 95 23 C95 38 80 58 50 85 Z' fill='#ff4d4d' stroke='#ffffff' stroke-width='2'/>`;
+        // 立体的なリアルハート
+        pathContent = `<defs><linearGradient id='hg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#ff6b81'/><stop offset='100%' stop-color='#c0392b'/></linearGradient></defs>` +
+                      `<path d='M50 82 C25 60 10 42 10 28 A 18 18 0 0 1 38 17 C45 17 50 24 50 24 C50 24 55 17 62 17 A 18 18 0 0 1 90 28 C90 42 75 60 50 82 Z' fill='url(#hg)' stroke='#fff' stroke-width='2' stroke-linejoin='round'/>` +
+                      `<path d='M25 28 A 10 10 0 0 1 35 20' stroke='rgba(255,255,255,0.6)' stroke-width='3' stroke-linecap='round' fill='none'/>`;
       } else if (type === 'atk') {
-        pathContent = `<path d='M75 10 L90 25 L45 70 L30 70 L30 55 Z M25 75 L15 85 L10 90 L20 80 Z' fill='#ff9900' stroke='#ffffff' stroke-width='2'/>`;
+        // かっこいい戦闘用ソード（剣）
+        pathContent = `<defs><linearGradient id='blg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#e0e0e0'/><stop offset='100%' stop-color='#7f8c8d'/></linearGradient>` +
+                      `<linearGradient id='hld' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#f1c40f'/><stop offset='100%' stop-color='#d35400'/></linearGradient></defs>` +
+                      `<path d='M46 10 L54 10 L56 65 L50 72 L44 65 Z' fill='url(#blg)' stroke='#fff' stroke-width='1.5'/>` +
+                      `<line x1='50' y1='12' x2='50' y2='60' stroke='rgba(255,255,255,0.7)' stroke-width='1.5'/>` +
+                      `<rect x='32' y='70' width='36' height='7' rx='3' fill='url(#hld)' stroke='#fff' stroke-width='1'/>` +
+                      `<circle cx='50' cy='83' r='5' fill='url(#hld)' stroke='#fff' stroke-width='1'/>` +
+                      `<rect x='47' y='77' width='6' height='8' fill='#b58900'/>`;
       } else if (type === 'def') {
-        pathContent = `<path d='M50 10 L85 25 V50 C85 70 50 90 50 90 C50 90 15 70 15 50 V25 Z' fill='#3399ff' stroke='#ffffff' stroke-width='2'/>`;
+        // 重厚感のある盾
+        pathContent = `<defs><linearGradient id='shg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#3498db'/><stop offset='100%' stop-color='#1b4f72'/></linearGradient></defs>` +
+                      `<path d='M50 10 L85 22 V50 C85 72 50 90 50 90 C50 90 15 72 15 50 V22 Z' fill='url(#shg)' stroke='#f39c12' stroke-width='3' stroke-linejoin='round'/>` +
+                      `<path d='M50 20 L75 30 V50 C75 66 50 80 50 80 C50 80 25 66 25 50 V30 Z' fill='none' stroke='#fff' stroke-width='1.5' opacity='0.7'/>` +
+                      `<circle cx='50' cy='50' r='10' fill='#f39c12' stroke='#fff' stroke-width='1.5'/>`;
       } else if (type === 'spd') {
-        pathContent = `<path d='M15 75 C15 75 35 75 45 65 C55 55 65 40 88 30 C75 55 65 70 45 75 Z M10 80 H45 V90 H10 Z' fill='#00ff66' stroke='#ffffff' stroke-width='2'/>`;
+        // 疾風の羽つきブーツ（靴）
+        pathContent = `<defs><linearGradient id='wng' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#00ffcc'/><stop offset='100%' stop-color='#0083b0'/></linearGradient></defs>` +
+                      `<path d='M25 45 C25 45 35 25 55 20 C55 20 45 35 55 45 C65 55 80 55 80 70 C80 82 70 85 55 85 H25 C25 85 20 65 25 45 Z' fill='url(#wng)' stroke='#fff' stroke-width='2'/>` +
+                      `<path d='M25 65 H72' stroke='#fff' stroke-width='2'/>` +
+                      `<path d='M40 15 C30 10 15 15 15 25 C15 35 30 35 40 25 Z' fill='#fff' opacity='0.8'/>`;
       } else if (type === 'eva') {
-        pathContent = `<circle cx='50' cy='50' r='30' fill='none' stroke='#e0aaff' stroke-width='8'/><polygon points='50,15 60,30 40,30' fill='#00ffff'/>`;
+        // 幻想的なリング（指輪）
+        pathContent = `<ellipse cx='50' cy='60' rx='25' ry='12' fill='none' stroke='#e0aaff' stroke-width='6'/>` +
+                      `<ellipse cx='50' cy='60' rx='25' ry='12' fill='none' stroke='#fff' stroke-width='1' opacity='0.7'/>` +
+                      `<polygon points='50,15 62,35 50,45 38,35' fill='#9b5de5' stroke='#fff' stroke-width='1.5'/>` +
+                      `<polygon points='50,15 56,35 50,42' fill='#f15bb5'/>`;
       } else if (type === 'crt') {
-        pathContent = `<path d='M50 5 L63 35 L95 38 L71 60 L78 92 L50 75 L22 92 L29 60 L5 38 L37 35 Z' fill='#ff00ff' stroke='#ffffff' stroke-width='2'/>`;
+        // 輝く必殺の紋章（クリスタル・ジュエル）
+        pathContent = `<defs><linearGradient id='crg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#ff007f'/><stop offset='100%' stop-color='#7209b7'/></linearGradient></defs>` +
+                      `<polygon points='50,8 78,30 90,65 50,92 10,65 22,30' fill='url(#crg)' stroke='#f72585' stroke-width='3' stroke-linejoin='round'/>` +
+                      `<polygon points='50,20 70,36 78,60 50,80 22,60 30,36' fill='none' stroke='#fff' stroke-width='1.5' opacity='0.8'/>` +
+                      `<polygon points='50,30 62,45 50,65 38,45' fill='#fff' opacity='0.9'/>`;
       }
 
       const svgStr = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>` +
@@ -809,7 +830,6 @@
           ? `<button class="btn-delete-item" onclick="deletePresetItem(${p.id})" title="この登録を削除">✕</button>` 
           : '';
 
-        // 【文字の2列表示解消】情報を1行のなかにまとめることでスマホ等でも縦方向で崩れないように調整
         html += `<div class="preset-item">` +
                 `<div class="preset-item-content">` +
                 `<span><b>[No.${p.id}]</b> ${p.char.name}${itemInfo}</span>` +
