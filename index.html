@@ -70,8 +70,24 @@
       box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 4px 10px rgba(0,0,0,0.5);
     }
 
-    .card { background: #333; border: 1px solid #444; border-radius: 8px; padding: 8px; margin: 6px 0; text-align: left; font-size: 0.85rem; }
+    .card { 
+      background: #333; 
+      border: 1px solid #444; 
+      border-radius: 8px; 
+      padding: 8px; 
+      margin: 6px 0; 
+      text-align: left; 
+      font-size: 0.85rem; 
+      word-break: break-all;
+    }
     
+    .card-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px;
+    }
+
     .stage {
       display: flex;
       align-items: center;
@@ -260,23 +276,23 @@
 
     .btn-pukkuri {
       display: inline-block;
-      padding: 8px 16px;
-      font-size: 14px;
+      padding: 6px 12px;
+      font-size: 13px;
       font-weight: bold;
       color: #fff;
       background: linear-gradient(to bottom, #4cafff 0%, #0072ce 100%);
       border: none;
       border-radius: 20px;
-      box-shadow: 0 4px 0 #004b8d, 0 6px 8px rgba(0,0,0,0.3);
+      box-shadow: 0 3px 0 #004b8d, 0 5px 6px rgba(0,0,0,0.3);
       text-shadow: 0 -1px 1px rgba(0,0,0,0.3);
       cursor: pointer;
-      margin: 4px;
+      margin: 4px 2px;
       transition: all 0.1s ease;
       outline: none;
       user-select: none;
     }
     .btn-pukkuri:hover { background: linear-gradient(to bottom, #63bbfd 0%, #1882db 100%); }
-    .btn-pukkuri:active { transform: translateY(3px); box-shadow: 0 1px 0 #004b8d, 0 2px 4px rgba(0,0,0,0.3); }
+    .btn-pukkuri:active { transform: translateY(2px); box-shadow: 0 1px 0 #004b8d, 0 2px 3px rgba(0,0,0,0.3); }
     .btn-pukkuri:disabled {
       background: linear-gradient(to bottom, #555, #333);
       box-shadow: 0 2px 0 #222;
@@ -286,14 +302,14 @@
 
     .btn-danger {
       background: linear-gradient(to bottom, #ff5555 0%, #c0392b 100%);
-      box-shadow: 0 4px 0 #84251a, 0 6px 8px rgba(0,0,0,0.3);
+      box-shadow: 0 3px 0 #84251a, 0 5px 6px rgba(0,0,0,0.3);
     }
     .btn-danger:hover { background: linear-gradient(to bottom, #ff6b6b 0%, #d63031 100%); }
     .btn-danger:active { box-shadow: 0 1px 0 #84251a; }
 
     .btn-sm {
-      padding: 4px 10px;
-      font-size: 12px;
+      padding: 4px 8px;
+      font-size: 11px;
     }
 
     .btn-reset {
@@ -375,7 +391,7 @@
         padding: 6px;
       }
       .card {
-        font-size: 0.72rem;
+        font-size: 0.7rem;
         padding: 5px;
       }
       .img-box {
@@ -389,18 +405,18 @@
       .stage {
         gap: 4px;
       }
-      .btn-pukkuri.btn-sm {
+      .btn-pukkuri {
         padding: 4px 6px;
-        font-size: 11px;
+        font-size: 10px;
         margin: 2px 1px;
       }
       .num-input {
-        width: 32px;
+        width: 30px;
         padding: 2px;
-        font-size: 11px;
+        font-size: 10px;
       }
       .load-box {
-        font-size: 11px;
+        font-size: 10px;
       }
     }
   </style>
@@ -421,6 +437,13 @@
   <div id="slots">
     <div class="player-container">
       <h3 style="margin: 5px 0; font-size: 1.0rem;">プレイヤー 1</h3>
+      
+      <!-- 読取ボタンを上に移動 -->
+      <div style="margin-bottom: 6px;">
+        <button class="btn-pukkuri btn-sm" onclick="triggerScan('p1_char')">キャラ読取</button>
+        <button id="p1-item-btn" class="btn-pukkuri btn-sm" onclick="triggerScan('p1_item')" disabled>アイテム読取</button>
+      </div>
+
       <div class="stage p1-layout">
         <div class="unit-box">
           <div id="p1-img-box" class="img-box">
@@ -436,8 +459,6 @@
         </div>
       </div>
       <div id="p1-card" class="card">未読み込み</div>
-      <button class="btn-pukkuri btn-sm" onclick="triggerScan('p1_char')">キャラ読取</button>
-      <button id="p1-item-btn" class="btn-pukkuri btn-sm" onclick="triggerScan('p1_item')" disabled>アイテム読取</button>
       
       <div class="load-box">
         <label>No. </label>
@@ -448,6 +469,13 @@
 
     <div class="player-container">
       <h3 style="margin: 5px 0; font-size: 1.0rem;">プレイヤー 2</h3>
+      
+      <!-- 読取ボタンを上に移動 -->
+      <div style="margin-bottom: 6px;">
+        <button class="btn-pukkuri btn-sm" onclick="triggerScan('p2_char')">キャラ読取</button>
+        <button id="p2-item-btn" class="btn-pukkuri btn-sm" onclick="triggerScan('p2_item')" disabled>アイテム読取</button>
+      </div>
+
       <div class="stage p2-layout">
         <div class="unit-box">
           <div id="p2-img-box" class="img-box">
@@ -463,8 +491,6 @@
         </div>
       </div>
       <div id="p2-card" class="card">未読み込み</div>
-      <button class="btn-pukkuri btn-sm" onclick="triggerScan('p2_char')">キャラ読取</button>
-      <button id="p2-item-btn" class="btn-pukkuri btn-sm" onclick="triggerScan('p2_item')" disabled>アイテム読取</button>
 
       <div class="load-box">
         <label>No. </label>
@@ -710,22 +736,22 @@
 
       let statRatio = 0;
       if (selectedType === 'hp') {
-        item.hp = (h % 2000) + 1000; item.name = "命のハート"; item.desc = `HP +${item.hp}`;
+        item.hp = (h % 2000) + 1000; item.name = "命のハート"; item.desc = `HP+${item.hp}`;
         statRatio = (item.hp - 1000) / 2000;
       } else if (selectedType === 'atk') {
-        item.atk = (h % 1000) + 500; item.name = "勇気の剣"; item.desc = `攻撃力 +${item.atk}`;
+        item.atk = (h % 1000) + 500; item.name = "勇気の剣"; item.desc = `攻撃+${item.atk}`;
         statRatio = (item.atk - 500) / 1000;
       } else if (selectedType === 'def') {
-        item.def = (h % 800) + 300; item.name = "守護の盾"; item.desc = `防御力 +${item.def}`;
+        item.def = (h % 800) + 300; item.name = "守護の盾"; item.desc = `防御+${item.def}`;
         statRatio = (item.def - 300) / 800;
       } else if (selectedType === 'spd') {
-        item.spd = (h % 800) + 300; item.name = "疾風の靴"; item.desc = `素早さ +${item.spd}`;
+        item.spd = (h % 800) + 300; item.name = "疾風の靴"; item.desc = `素早さ+${item.spd}`;
         statRatio = (item.spd - 300) / 800;
       } else if (selectedType === 'eva') {
-        item.eva = ((h % 15) + 5) / 100; item.name = "幻影の指輪"; item.desc = `回避率 +${Math.round(item.eva * 100)}%`;
+        item.eva = ((h % 15) + 5) / 100; item.name = "幻影の指輪"; item.desc = `回避+${Math.round(item.eva * 100)}%`;
         statRatio = (item.eva * 100 - 5) / 15;
       } else if (selectedType === 'crt') {
-        item.crt = ((h % 20) + 5) / 100; item.name = "必殺の紋章"; item.desc = `クリティカル率 +${Math.round(item.crt * 100)}%`;
+        item.crt = ((h % 20) + 5) / 100; item.name = "必殺の指輪"; item.desc = `クリ+${Math.round(item.crt * 100)}%`;
         statRatio = (item.crt * 100 - 5) / 20;
       }
 
@@ -1058,7 +1084,9 @@
       const c = player.char;
       const i = player.item;
       const totalHp = c.hp + (i ? i.hp : 0);
-      const noTag = player.presetId ? `<span style="color:#00ffcc; font-weight:bold;">[No.${player.presetId}]</span> ` : '';
+      
+      // No.部分を完全にインラインブロックとして扱い、崩れないように調整
+      const noTag = player.presetId ? `<span style="color:#00ffcc; font-weight:bold; white-space:nowrap;">[No.${player.presetId}]</span> ` : '';
 
       imgBoxEl.className = "img-box";
       imgBoxEl.innerHTML = `<img src="${c.imageUrl}" class="char-img" alt="${c.name}">`;
@@ -1072,17 +1100,14 @@
         itemStarsEl.innerText = "";
       }
 
-      // HP・攻撃力・防御力・素早さなどの文字を縦に改行して1つづつ表示するよう修正
-      let html = `${noTag}<b>名前: ${c.name}</b><br>` +
-                 `<small style="color:#aaa;">ネームコード: ${c.code}</small><br>` +
-                 `HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''}<br>` +
-                 `攻: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''}<br>` +
-                 `防: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''}<br>` +
-                 `速: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}`;
+      // スマホで段落ちしないよう flex と white-space を適用した行構成に調整
+      let html = `<div class="card-line">${noTag}<b>名前: ${c.name}</b></div>` +
+                 `<div class="card-line"><small style="color:#aaa;">コード: ${c.code}</small></div>` +
+                 `<div class="card-line">HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''}</div>` +
+                 `<div class="card-line">攻: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''} / 防: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''} / 速: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}</div>`;
       
       if (i) {
-        html += `<br><small style="color:#4cc9f0;">装備: ${i.name} [${i.desc}]</small>` +
-                `<br><small style="color:#aaa;">アイテムコード: ${i.code}</small>`;
+        html += `<div class="card-line" style="margin-top:2px;"><small style="color:#4cc9f0; white-space:nowrap;">装備: ${i.name} [${i.desc}]</small></div>`;
       }
       cardEl.innerHTML = html;
     }
@@ -1155,13 +1180,15 @@
     function updateHpDisplay(targetKey, currentHp, maxHp) {
       const hpEl = document.getElementById(`${targetKey}-hp-val`);
       const imgBox = document.getElementById(`${targetKey}-img-box`);
-      hpEl.innerText = currentHp;
+      if(hpEl) hpEl.innerText = currentHp;
 
       const ratio = currentHp / maxHp;
-      hpEl.className = "";
-      if (currentHp <= 0) hpEl.classList.add('hp-dead');
-      else if (ratio <= 0.3) hpEl.classList.add('hp-warning');
-      else hpEl.classList.add('hp-normal');
+      if(hpEl) {
+        hpEl.className = "";
+        if (currentHp <= 0) hpEl.classList.add('hp-dead');
+        else if (ratio <= 0.3) hpEl.classList.add('hp-warning');
+        else hpEl.classList.add('hp-normal');
+      }
 
       imgBox.classList.remove('hp-warning-border', 'hp-danger-border');
       if (ratio <= 0.25) imgBox.classList.add('hp-danger-border');
