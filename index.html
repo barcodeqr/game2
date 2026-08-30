@@ -70,7 +70,7 @@
       box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 4px 10px rgba(0,0,0,0.5);
     }
 
-    .card { background: #333; border: 1px solid #444; border-radius: 8px; padding: 8px; margin: 6px 0; text-align: left; font-size: 0.9rem; }
+    .card { background: #333; border: 1px solid #444; border-radius: 8px; padding: 8px; margin: 6px 0; text-align: left; font-size: 0.85rem; }
     
     .stage {
       display: flex;
@@ -358,7 +358,6 @@
       100% { box-shadow: 0 6px 0 #990022, 0 0 10px rgba(255,0,85,0.4); }
     }
 
-    /* メディアクエリ修正: スマホ画面でも左右横並びを維持する設定 */
     @media screen and (max-width: 768px) {
       body {
         margin: 4px;
@@ -1073,11 +1072,17 @@
         itemStarsEl.innerText = "";
       }
 
-      let html = `${noTag}<b>${c.name}</b><br>` +
-                 `HP:<span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span>|攻:${c.atk}|防:${c.def}|速:${c.spd}`;
+      // 名前、ネームコード、各ステータスと(+UP値)、装備情報、アイテムコードの追加表示
+      let html = `${noTag}<b>名前: ${c.name}</b><br>` +
+                 `<small style="color:#aaa;">ネームコード: ${c.code}</small><br>` +
+                 `HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''} | ` +
+                 `攻: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''} | ` +
+                 `防: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''} | ` +
+                 `速: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}`;
       
       if (i) {
-        html += `<br><small style="color:#4cc9f0;">装備:${i.name}</small>`;
+        html += `<br><small style="color:#4cc9f0;">装備: ${i.name} [${i.desc}]</small>` +
+                `<br><small style="color:#aaa;">アイテムコード: ${i.code}</small>`;
       }
       cardEl.innerHTML = html;
     }
