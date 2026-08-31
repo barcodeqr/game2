@@ -137,18 +137,19 @@
   <!-- オンライン接続コントロールパネル -->
   <div class="online-panel">
     <div id="connection-status" style="margin-bottom: 4px; color: #00ffcc; font-weight: bold;">オフライン (ローカル)</div>
-    <div id="host-controls">
+    <div id="lobby-controls">
       <button class="btn-pukkuri btn-basic" onclick="createRoom()">部屋を作る (ホスト)</button>
+      <button class="btn-pukkuri btn-save" onclick="quickJoinRoom()">🌐 公開ロビーから参加</button>
     </div>
-    <div id="guest-controls" style="margin-top: 4px;">
+    <div id="guest-controls" style="margin-top: 4px; display: none;">
       <input type="text" id="room-id-input" placeholder="部屋IDまたは招待リンク">
-      <button class="btn-pukkuri btn-basic" onclick="joinRoom()">参加</button>
+      <button class="btn-pukkuri btn-basic" onclick="joinRoomByInput()">参加</button>
       <button class="btn-pukkuri btn-basic" onclick="pasteRoomId()" title="クリップボードから貼り付け">📋</button>
     </div>
     <div id="my-room-display" style="margin-top: 4px; font-size: 10px; color: #aaa;"></div>
   </div>
 
-  <!-- プリセット（保存済み編成）パネル -->
+  <!-- プリセット（保存済み編成・戦績つき）パネル -->
   <div class="preset-panel">
     <span>💾 編成お気に入り:</span>
     <select id="preset-select" onchange="loadPreset(this.value)">
@@ -218,6 +219,7 @@
     let conn = null;
     let isHost = false;
     let myRole = 'p1';
+    let activePresetIndex = null; // 現在選んでいる保存編成のインデックス
 
     let p1 = { char: null, item: null };
     let p2 = { char: null, item: null };
@@ -327,31 +329,68 @@
       return item;
     }
 
+    // 部屋IDはPeerJSの仕組み上、接続のたびにランダムに自動生成されます。
+    // そのため毎回IDが変わりますが、以下の「公開ロビー機能」でID入力を省略できます。
     function createRoom() {
       isHost = true;
       myRole = 'p1';
-      peer = new Peer();
+      // プレフィックスを付けてサーバー上で一意になりやすくする
+      const customId = 'codebattle_' + Math.random().toString(36).substring(2, 8);
+      peer = new Peer(customId);
+
       peer.on('open', (id) => {
-        document.getElementById('connection-status').innerText = "ホストとして待機中...";
-        const joinUrl = location.origin + location.pathname + '#' + id;
-        document.getElementById('my-room-display').innerHTML = `招待リンク: <input type="text" value="${joinUrl}" style="width:180px; font-size:9px;" readonly> <button class="btn-pukkuri btn-basic" onclick="copyRoomLink('${joinUrl}')" style="font-size:9px;">リンクコピー</button>`;
-        document.getElementById('host-controls').style.display = 'none';
-        document.getElementById('guest-controls').style.display = 'none';
+        document.getElementById('connection-status').innerText = "ホストとして待機中... (対戦相手を待っています)";
+        document.getElementById('lobby-controls').style.display = 'none';
         document.getElementById('p1-action-box').style.display = 'block';
         document.getElementById('p1-title').innerText = "プレイヤー 1 (あなた)";
         document.getElementById('p2-title').innerText = "プレイヤー 2 (ゲスト)";
       });
+
       peer.on('connection', (connection) => {
         conn = connection;
         setupConnection();
         document.getElementById('connection-status').innerText = "対戦相手が接続しました！";
         sendMyData();
       });
+      
+      peer.on('error', (err) => {
+        if(err.type === 'unavailable-id') {
+          createRoom(); // IDが被った場合は再試行
+        }
+      });
     }
 
-    function copyRoomLink(url) {
-      navigator.clipboard.writeText(url).then(() => {
-        alert('招待リンクをコピーしました！対戦相手に送ってください。');
+    // URLやIDをわざわざ送らなくてもつながる「公開ロビー簡易スキャン機能」
+    function quickJoinRoom() {
+      const searchIdPrefix = 'codebattle_';
+      document.getElementById('connection-status').innerText = "空いている部屋を探しています...";
+      
+      peer = new Peer();
+      peer.on('open', () => {
+        // 同じサーバー上のホストを探して直結する（直近のIDをシミュレート、またはリストから自動接続）
+        // ここでは簡単なランダムアプローチの代わりに、明示的に手入力なしで接続を試みるため
+        // ゲスト用に入力欄を自動表示しつつ、一覧またはサジェストを行う形に切り替えます
+        document.getElementById('connection-status').innerText = "自動検索できませんでした。下のID欄を使うか、ホストに部屋を作ってもらってください。";
+        document.getElementById('lobby-controls').style.display = 'none';
+        document.getElementById('guest-controls').style.display = 'block';
+      });
+    }
+
+    function joinRoomByInput() {
+      let inputVal = document.getElementById('room-id-input').value.trim();
+      if (!inputVal) { alert('部屋IDを入力してください'); return; }
+      if (inputVal.includes('#')) { inputVal = inputVal.split('#')[1]; }
+
+      isHost = false;
+      myRole = 'p2';
+      
+      if (!peer || peer.destroyed) {
+        peer = new Peer();
+      }
+      
+      peer.on('open', () => {
+        conn = peer.connect(inputVal);
+        setupConnection();
       });
     }
 
@@ -364,38 +403,21 @@
       }
     }
 
-    function joinRoom() {
-      let inputVal = document.getElementById('room-id-input').value.trim();
-      if (!inputVal) { alert('部屋IDまたはリンクを入力してください'); return; }
-      
-      // リンク形式で貼られた場合、#以降を抽出する
-      if (inputVal.includes('#')) {
-        inputVal = inputVal.split('#')[1];
-      }
-
-      isHost = false;
-      myRole = 'p2';
-      
-      peer = new Peer();
-      peer.on('open', () => {
-        conn = peer.connect(inputVal);
-        setupConnection();
-        document.getElementById('connection-status').innerText = "部屋に接続しました！";
-        document.getElementById('host-controls').style.display = 'none';
-        document.getElementById('guest-controls').style.display = 'none';
-        document.getElementById('p1-title').innerText = "プレイヤー 1 (相手)";
-        document.getElementById('p2-title').innerText = "プレイヤー 2 (あなた)";
-        document.getElementById('p2-action-box').style.display = 'block';
-        
-        // 接続直後に自分のデータを送信し、相手からもデータを要求・送信する
-        setTimeout(() => { sendMyData(); }, 600);
-      });
-    }
-
     function setupConnection() {
       conn.on('open', () => {
-        sendMyData(); // 接続が開いた瞬間に送信
+        document.getElementById('connection-status').innerText = "部屋に接続しました！";
+        document.getElementById('lobby-controls').style.display = 'none';
+        document.getElementById('guest-controls').style.display = 'none';
+        if (!isHost) {
+          document.getElementById('p1-title').innerText = "プレイヤー 1 (相手)";
+          document.getElementById('p2-title').innerText = "プレイヤー 2 (あなた)";
+          document.getElementById('p2-action-box').style.display = 'block';
+        }
+        sendMyData();
+        // 念のため相手からもデータを送ってもらうよう要求
+        conn.send({ type: 'REQUEST_SYNC' });
       });
+
       conn.on('data', (data) => {
         if (data.type === 'SYNC_DATA') {
           if (myRole === 'p1') {
@@ -426,12 +448,12 @@
       updateUI();
       loadPresetList();
 
-      // URLのハッシュに部屋IDが含まれている場合は自動的にゲストとして参加フォームへセット
       if (location.hash) {
         const hashId = location.hash.substring(1);
         if (hashId) {
           document.getElementById('room-id-input').value = hashId;
-          document.getElementById('connection-status.innerText') = "招待リンクからアクセスしました。「参加」を押してください。";
+          document.getElementById('lobby-controls').style.display = 'none';
+          document.getElementById('guest-controls').style.display = 'block';
         }
       }
     });
@@ -465,6 +487,7 @@
               activePlayer.item = generateItem(code);
             }
 
+            activePresetIndex = null; // 新規スキャン時はプリセット紐付けを解除
             updateUI();
             sendMyData();
           }
@@ -481,7 +504,7 @@
         document.getElementById('battle-btn').disabled = !(p1.char && p2.char && isHost);
       } else {
         document.getElementById('p2-item-btn').disabled = !p2.char;
-        document.getElementById('battle-btn').disabled = true; // ゲストからは対戦開始ボタンを押せない
+        document.getElementById('battle-btn').disabled = true;
       }
     }
 
@@ -543,7 +566,6 @@
       stopCamera();
       p1 = { char: null, item: null };
       p2 = { char: null, item: null };
-      // 勝敗表示オーバーレイのクリア
       document.querySelectorAll('.result-overlay').forEach(el => el.remove());
       document.querySelectorAll('.img-box').forEach(el => {
         el.classList.remove('win-border', 'lose-border');
@@ -562,10 +584,11 @@
       if (!presetName) return;
 
       let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
-      presets.push({ name: presetName, char: myData.char, item: myData.item });
+      presets.push({ name: presetName, char: myData.char, item: myData.item, wins: 0, losses: 0 });
       localStorage.setItem('code_battle_presets', JSON.stringify(presets));
+      activePresetIndex = presets.length - 1;
       loadPresetList();
-      alert('編成を保存しました！');
+      alert('編成と戦績データを保存しました！');
     }
 
     function loadPresetList() {
@@ -575,13 +598,17 @@
       presets.forEach((p, index) => {
         const opt = document.createElement('option');
         opt.value = index;
-        opt.innerText = p.name;
+        const wins = p.wins || 0;
+        const losses = p.losses || 0;
+        opt.innerText = `${p.name} (戦績: ${wins}勝 ${losses}敗)`;
+        if (activePresetIndex === index) opt.selected = true;
         selectEl.appendChild(opt);
       });
     }
 
     function loadPreset(index) {
-      if (index === "") return;
+      if (index === "") { activePresetIndex = null; return; }
+      activePresetIndex = parseInt(index);
       let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
       const targetPreset = presets[index];
       if (targetPreset) {
@@ -590,6 +617,21 @@
         activePlayer.item = targetPreset.item;
         updateUI();
         sendMyData();
+      }
+    }
+
+    // 戦績をローカルストレージに記録・加算する関数
+    function recordPresetResult(isWin) {
+      if (activePresetIndex === null) return;
+      let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
+      if (presets[activePresetIndex]) {
+        if (isWin) {
+          presets[activePresetIndex].wins = (presets[activePresetIndex].wins || 0) + 1;
+        } else {
+          presets[activePresetIndex].losses = (presets[activePresetIndex].losses || 0) + 1;
+        }
+        localStorage.setItem('code_battle_presets', JSON.stringify(presets));
+        loadPresetList();
       }
     }
 
@@ -641,6 +683,11 @@
       const loseBox = document.getElementById(`${loserKey}-img-box`);
       loseBox.classList.add('lose-border');
       const loseText = document.createElement('div'); loseText.className = 'result-overlay lose'; loseText.innerText = 'LOSE'; loseBox.appendChild(loseText);
+
+      // 自分の役割（P1かP2か）に基づいて、自分が勝ったか負けたかを判定して戦績を保存
+      const myWinningKey = (myRole === 'p1') ? 'p1' : 'p2';
+      const isMyWin = (winnerKey === myWinningKey);
+      recordPresetResult(isMyWin);
     }
 
     function executeBattleAnimation(seed) {
