@@ -139,25 +139,15 @@
     <div id="connection-status" style="margin-bottom: 4px; color: #00ffcc; font-weight: bold;">オフライン (ローカル)</div>
     <div id="lobby-controls">
       <button class="btn-pukkuri btn-basic" onclick="createRoom()">部屋を作る (ホスト)</button>
-      <button class="btn-pukkuri btn-save" onclick="openPublicLobby()">🌐 公開ロビーから参加</button>
+      <button class="btn-pukkuri btn-basic" onclick="showJoinControls()">部屋に参加する (ゲスト)</button>
     </div>
     
-    <!-- 公開ロビー一覧選択パネル（初期は非表示） -->
-    <div id="public-lobby-panel" style="margin-top: 6px; display: none; background: #1f1f1f; padding: 6px; border-radius: 6px;">
-      <div style="font-size: 0.8rem; margin-bottom: 4px; color: #ffd700;">🌐 公開中の部屋一覧</div>
-      <select id="room-list-select" style="width: 100%; margin-bottom: 4px;">
-        <option value="">-- 部屋をスキャン中... --</option>
-      </select>
-      <button class="btn-pukkuri btn-basic" onclick="joinSelectedRoom()">選択した部屋に参加</button>
-      <button class="btn-pukkuri btn-reset" onclick="closePublicLobby()">閉じる</button>
-    </div>
-
     <div id="guest-controls" style="margin-top: 4px; display: none;">
       <input type="text" id="room-id-input" placeholder="部屋IDまたは招待リンク">
       <button class="btn-pukkuri btn-basic" onclick="joinRoomByInput()">参加</button>
       <button class="btn-pukkuri btn-basic" onclick="pasteRoomId()" title="クリップボードから貼り付け">📋</button>
     </div>
-    <div id="my-room-display" style="margin-top: 4px; font-size: 10px; color: #aaa;"></div>
+    <div id="my-room-display" style="margin-top: 4px; font-size: 10px; color: #aaa; cursor: pointer;" onclick="copyMyRoomId()" title="クリックしてコピー"></div>
   </div>
 
   <!-- プリセット（保存済み編成・戦績つき）パネル -->
@@ -231,6 +221,7 @@
     let isHost = false;
     let myRole = 'p1';
     let activePresetIndex = null;
+    let myCurrentRoomId = '';
 
     let p1 = { char: null, item: null };
     let p2 = { char: null, item: null };
@@ -347,14 +338,14 @@
       peer = new Peer(customId);
 
       peer.on('open', (id) => {
+        myCurrentRoomId = id;
         document.getElementById('connection-status').innerText = "ホストとして待機中... (対戦相手を待っています)";
         document.getElementById('lobby-controls').style.display = 'none';
         document.getElementById('p1-action-box').style.display = 'block';
         document.getElementById('p1-title').innerText = "プレイヤー 1 (あなた)";
         document.getElementById('p2-title').innerText = "プレイヤー 2 (ゲスト)";
         
-        registerPublicRoom(id);
-        document.getElementById('my-room-display').innerText = `部屋ID: ${id}`;
+        document.getElementById('my-room-display').innerText = `あなたの部屋ID: ${id} (クリックでコピー)`;
       });
 
       peer.on('connection', (connection) => {
@@ -371,54 +362,9 @@
       });
     }
 
-    function registerPublicRoom(roomId) {
-      let rooms = JSON.parse(localStorage.getItem('code_battle_public_rooms') || '[]');
-      rooms = rooms.filter(id => id !== roomId);
-      rooms.unshift(roomId);
-      if (rooms.length > 5) rooms.pop();
-      localStorage.setItem('code_battle_public_rooms', JSON.stringify(rooms));
-    }
-
-    function openPublicLobby() {
+    function showJoinControls() {
       document.getElementById('lobby-controls').style.display = 'none';
-      document.getElementById('public-lobby-panel').style.display = 'block';
-      
-      const selectEl = document.getElementById('room-list-select');
-      selectEl.innerHTML = '<option value="">-- 部屋を検索中... --</option>';
-
-      let rooms = JSON.parse(localStorage.getItem('code_battle_public_rooms') || '[]');
-      
-      setTimeout(() => {
-        selectEl.innerHTML = '';
-        if (rooms.length === 0) {
-          selectEl.innerHTML = '<option value="">現在公開されている部屋はありません</option>';
-          return;
-        }
-        rooms.forEach(roomId => {
-          const opt = document.createElement('option');
-          opt.value = roomId;
-          opt.innerText = `部屋: ${roomId}`;
-          selectEl.appendChild(opt);
-        });
-      }, 500);
-    }
-
-    function closePublicLobby() {
-      document.getElementById('public-lobby-panel').style.display = 'none';
-      document.getElementById('lobby-controls').style.display = 'block';
-    }
-
-    function joinSelectedRoom() {
-      const selectEl = document.getElementById('room-list-select');
-      const roomId = selectEl.value;
-      if (!roomId) {
-        alert('参加する部屋を選択してください。');
-        return;
-      }
-      
-      document.getElementById('room-id-input').value = roomId;
-      closePublicLobby();
-      joinRoomByInput();
+      document.getElementById('guest-controls').style.display = 'block';
     }
 
     function joinRoomByInput() {
@@ -448,11 +394,20 @@
       }
     }
 
+    async function copyMyRoomId() {
+      if (!myCurrentRoomId) return;
+      try {
+        await navigator.clipboard.writeText(myCurrentRoomId);
+        alert('部屋IDをコピーしました: ' + myCurrentRoomId);
+      } catch (err) {
+        alert('コピーに失敗しました。');
+      }
+    }
+
     function setupConnection() {
       conn.on('open', () => {
         document.getElementById('connection-status').innerText = "部屋に接続しました！";
         document.getElementById('lobby-controls').style.display = 'none';
-        document.getElementById('public-lobby-panel').style.display = 'none';
         document.getElementById('guest-controls').style.display = 'none';
         if (!isHost) {
           document.getElementById('p1-title').innerText = "プレイヤー 1 (相手)";
