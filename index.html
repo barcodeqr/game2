@@ -31,7 +31,7 @@
     }
     .online-panel input { padding: 4px; border-radius: 4px; border: 1px solid #555; background: #333; color: #fff; width: 140px; text-align: center; }
 
-    /* 2カラムを強制キープ */
+    /* 2カラムレイアウト */
     #slots { display: flex; justify-content: center; gap: 6px; max-width: 900px; margin: 0 auto; flex-wrap: nowrap; }
     .player-container {
       flex: 1; min-width: 0; width: 50%; background: #2a2a2a;
@@ -100,18 +100,15 @@
     .hp-normal { color: #48bb78; font-weight: bold; }
     .plus-stat { color: #38bdf8; font-weight: bold; margin-left: 4px; }
 
-    /* ボタンカラー個別設定 */
     .btn-pukkuri {
       display: inline-block; padding: 5px 10px; font-size: 11px; font-weight: bold; color: #fff;
       border: none; border-radius: 20px; box-shadow: 0 3px 0 rgba(0,0,0,0.3); cursor: pointer; margin: 2px 1px; outline: none;
     }
     .btn-char { background: linear-gradient(to bottom, #10b981 0%, #047857 100%); box-shadow: 0 3px 0 #065f46; }
     .btn-char:hover { background: linear-gradient(to bottom, #34d399 0%, #059669 100%); }
-    .btn-char:active { transform: translateY(2px); box-shadow: 0 1px 0 #065f46; }
 
     .btn-item { background: linear-gradient(to bottom, #8b5cf6 0%, #6d28d9 100%); box-shadow: 0 3px 0 #5b21b6; }
     .btn-item:hover { background: linear-gradient(to bottom, #a78bfa 0%, #7c3aed 100%); }
-    .btn-item:active { transform: translateY(2px); box-shadow: 0 1px 0 #5b21b6; }
     .btn-item:disabled { background: #555; box-shadow: 0 3px 0 #333; opacity: 0.5; cursor: not-allowed; }
 
     .btn-basic { background: linear-gradient(to bottom, #4cafff 0%, #0072ce 100%); box-shadow: 0 3px 0 #004b8d; }
@@ -129,7 +126,6 @@
     }
     .btn-battle-cool:disabled { background: #555; box-shadow: 0 5px 0 #333; opacity: 0.5; cursor: not-allowed; }
 
-    /* 保存セットモーダルや選択エリア */
     .preset-panel { background: #222; padding: 6px; border-radius: 8px; margin: 6px auto; max-width: 400px; font-size: 0.8rem; border: 1px solid #444; }
     select { background: #333; color: #fff; border: 1px solid #555; padding: 3px; border-radius: 4px; font-size: 0.8rem; }
   </style>
@@ -145,9 +141,9 @@
       <button class="btn-pukkuri btn-basic" onclick="createRoom()">部屋を作る (ホスト)</button>
     </div>
     <div id="guest-controls" style="margin-top: 4px;">
-      <input type="text" id="room-id-input" placeholder="部屋IDを貼り付け">
+      <input type="text" id="room-id-input" placeholder="部屋IDまたは招待リンク">
       <button class="btn-pukkuri btn-basic" onclick="joinRoom()">参加</button>
-      <button class="btn-pukkuri btn-basic" onclick="pasteRoomId()">📋</button>
+      <button class="btn-pukkuri btn-basic" onclick="pasteRoomId()" title="クリップボードから貼り付け">📋</button>
     </div>
     <div id="my-room-display" style="margin-top: 4px; font-size: 10px; color: #aaa;"></div>
   </div>
@@ -217,8 +213,6 @@
     <button id="reset-btn" class="btn-reset" onclick="resetAll()">🔄 リセット</button>
   </div>
 
-  <div id="log" class="battle-log"></div>
-
   <script>
     let peer = null;
     let conn = null;
@@ -230,7 +224,7 @@
 
     let scanTarget = 'char';
     let codeReader = null;
-    let videoElement = null, overlayCanvas = null, overlayCtx = null;
+    let videoElement = null, overlayCanvas = null;
     let animationFrameId = null, isScanning = false;
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -339,7 +333,8 @@
       peer = new Peer();
       peer.on('open', (id) => {
         document.getElementById('connection-status').innerText = "ホストとして待機中...";
-        document.getElementById('my-room-display').innerHTML = `部屋ID: <span id="room-id-text" style="user-select:all; color:#00ffcc;">${id}</span> <button class="btn-pukkuri btn-basic" onclick="copyRoomId('${id}')" style="font-size:9px;">コピー</button>`;
+        const joinUrl = location.origin + location.pathname + '#' + id;
+        document.getElementById('my-room-display').innerHTML = `招待リンク: <input type="text" value="${joinUrl}" style="width:180px; font-size:9px;" readonly> <button class="btn-pukkuri btn-basic" onclick="copyRoomLink('${joinUrl}')" style="font-size:9px;">リンクコピー</button>`;
         document.getElementById('host-controls').style.display = 'none';
         document.getElementById('guest-controls').style.display = 'none';
         document.getElementById('p1-action-box').style.display = 'block';
@@ -350,14 +345,13 @@
         conn = connection;
         setupConnection();
         document.getElementById('connection-status').innerText = "対戦相手が接続しました！";
-        // 接続確立時に自分のデータを相手に即時送る
         sendMyData();
       });
     }
 
-    function copyRoomId(id) {
-      navigator.clipboard.writeText(id).then(() => {
-        alert('部屋IDをコピーしました！');
+    function copyRoomLink(url) {
+      navigator.clipboard.writeText(url).then(() => {
+        alert('招待リンクをコピーしました！対戦相手に送ってください。');
       });
     }
 
@@ -366,19 +360,25 @@
         const text = await navigator.clipboard.readText();
         document.getElementById('room-id-input').value = text.trim();
       } catch (err) {
-        alert('クリップボードの読み取りに失敗しました。手動で貼り付けてください。');
+        alert('クリップボードの読み取りに失敗しました。');
       }
     }
 
     function joinRoom() {
+      let inputVal = document.getElementById('room-id-input').value.trim();
+      if (!inputVal) { alert('部屋IDまたはリンクを入力してください'); return; }
+      
+      // リンク形式で貼られた場合、#以降を抽出する
+      if (inputVal.includes('#')) {
+        inputVal = inputVal.split('#')[1];
+      }
+
       isHost = false;
       myRole = 'p2';
-      const roomId = document.getElementById('room-id-input').value.trim();
-      if (!roomId) { alert('部屋IDを入力してください'); return; }
       
       peer = new Peer();
       peer.on('open', () => {
-        conn = peer.connect(roomId);
+        conn = peer.connect(inputVal);
         setupConnection();
         document.getElementById('connection-status').innerText = "部屋に接続しました！";
         document.getElementById('host-controls').style.display = 'none';
@@ -386,12 +386,16 @@
         document.getElementById('p1-title').innerText = "プレイヤー 1 (相手)";
         document.getElementById('p2-title').innerText = "プレイヤー 2 (あなた)";
         document.getElementById('p2-action-box').style.display = 'block';
-        // 接続直後に自分のデータを送信
-        setTimeout(() => { sendMyData(); }, 500);
+        
+        // 接続直後に自分のデータを送信し、相手からもデータを要求・送信する
+        setTimeout(() => { sendMyData(); }, 600);
       });
     }
 
     function setupConnection() {
+      conn.on('open', () => {
+        sendMyData(); // 接続が開いた瞬間に送信
+      });
       conn.on('data', (data) => {
         if (data.type === 'SYNC_DATA') {
           if (myRole === 'p1') {
@@ -404,6 +408,8 @@
           updateUI();
         } else if (data.type === 'START_BATTLE') {
           executeBattleAnimation(data.seed);
+        } else if (data.type === 'REQUEST_SYNC') {
+          sendMyData();
         }
       });
     }
@@ -417,9 +423,17 @@
     document.addEventListener("DOMContentLoaded", () => {
       videoElement = document.getElementById("video-element");
       overlayCanvas = document.getElementById("overlay-canvas");
-      if (overlayCanvas) overlayCtx = overlayCanvas.getContext("2d");
       updateUI();
       loadPresetList();
+
+      // URLのハッシュに部屋IDが含まれている場合は自動的にゲストとして参加フォームへセット
+      if (location.hash) {
+        const hashId = location.hash.substring(1);
+        if (hashId) {
+          document.getElementById('room-id-input').value = hashId;
+          document.getElementById('connection-status.innerText') = "招待リンクからアクセスしました。「参加」を押してください。";
+        }
+      }
     });
 
     function triggerScan(target) {
@@ -467,7 +481,7 @@
         document.getElementById('battle-btn').disabled = !(p1.char && p2.char && isHost);
       } else {
         document.getElementById('p2-item-btn').disabled = !p2.char;
-        document.getElementById('battle-btn').disabled = true;
+        document.getElementById('battle-btn').disabled = true; // ゲストからは対戦開始ボタンを押せない
       }
     }
 
@@ -529,10 +543,15 @@
       stopCamera();
       p1 = { char: null, item: null };
       p2 = { char: null, item: null };
+      // 勝敗表示オーバーレイのクリア
+      document.querySelectorAll('.result-overlay').forEach(el => el.remove());
+      document.querySelectorAll('.img-box').forEach(el => {
+        el.classList.remove('win-border', 'lose-border');
+      });
       updateUI();
+      sendMyData();
     }
 
-    // 編成（セット）のローカル保存機能
     function saveCurrentPreset() {
       const myData = (myRole === 'p1') ? p1 : p2;
       if (!myData.char) {
