@@ -52,8 +52,10 @@
       display: flex; align-items: center; justify-content: center; border: 3px solid #48bb78;
       transition: border-color 0.3s ease; box-sizing: border-box; box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
     }
+    .img-box.hp-caution { border-color: #ed8936 !important; } /* HP半分以下 */
+    .img-box.hp-danger  { border-color: #e53e3e !important; } /* HPゼロ */
     .img-box.win-border  { border-color: #3182ce !important; }
-    .img-box.lose-border { border-color: #e53e3e !important; }
+    .img-box.lose-border { border-color: #718096 !important; }
 
     .result-overlay {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -62,7 +64,7 @@
       pointer-events: none; z-index: 20;
     }
     .result-overlay.win  { color: #63b3ed; }
-    .result-overlay.lose { color: #feb2b2; }
+    .result-overlay.lose { color: #cbd5e0; }
 
     .item-box {
       width: 50px; height: 50px; background: #222; border: 2px dashed #666;
@@ -98,6 +100,8 @@
     }
 
     .hp-normal { color: #48bb78; font-weight: bold; }
+    .hp-caution-text { color: #ed8936; font-weight: bold; }
+    .hp-danger-text  { color: #e53e3e; font-weight: bold; }
     .plus-stat { color: #38bdf8; font-weight: bold; margin-left: 4px; }
 
     .btn-pukkuri {
@@ -106,6 +110,7 @@
     }
     .btn-char { background: linear-gradient(to bottom, #10b981 0%, #047857 100%); box-shadow: 0 3px 0 #065f46; }
     .btn-char:hover { background: linear-gradient(to bottom, #34d399 0%, #059669 100%); }
+    .btn-char:disabled { background: #555; box-shadow: 0 3px 0 #333; opacity: 0.5; cursor: not-allowed; }
 
     .btn-item { background: linear-gradient(to bottom, #8b5cf6 0%, #6d28d9 100%); box-shadow: 0 3px 0 #5b21b6; }
     .btn-item:hover { background: linear-gradient(to bottom, #a78bfa 0%, #7c3aed 100%); }
@@ -124,7 +129,7 @@
       background: linear-gradient(135deg, #ff0055 0%, #ff5500 50%, #ffcc00 100%);
       border: 2px solid #fff; border-radius: 30px; box-shadow: 0 5px 0 #990022; cursor: pointer; margin: 6px 4px;
     }
-    .btn-battle-cool:disabled { background: #555; box-shadow: 0 5px 0 #333; opacity: 0.5; cursor: not-allowed; }
+    .btn-battle-cool:disabled { background: #555; border-color: #888; box-shadow: 0 5px 0 #333; opacity: 0.5; cursor: not-allowed; }
 
     .preset-panel { background: #222; padding: 6px; border-radius: 8px; margin: 6px auto; max-width: 400px; font-size: 0.8rem; border: 1px solid #444; }
     select { background: #333; color: #fff; border: 1px solid #555; padding: 3px; border-radius: 4px; font-size: 0.8rem; }
@@ -136,7 +141,11 @@
 
   <!-- オンライン接続コントロールパネル -->
   <div class="online-panel">
-    <div id="connection-status" style="margin-bottom: 4px; color: #00ffcc; font-weight: bold;">オフライン (ローカル)</div>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+      <div id="connection-status" style="color: #00ffcc; font-weight: bold;">オフライン (ローカル)</div>
+      <button id="reselect-btn" class="btn-pukkuri" style="background:#e53e3e; display:none;" onclick="resetRoleSelection()">← 選び直す</button>
+    </div>
+    
     <div id="lobby-controls">
       <button class="btn-pukkuri btn-basic" onclick="createRoom()">部屋を作る (ホスト)</button>
       <button class="btn-pukkuri btn-basic" onclick="showJoinControls()">部屋に参加する (ゲスト)</button>
@@ -169,12 +178,12 @@
   <hr style="border-color:#444; margin: 6px 0;">
 
   <div id="slots">
-    <!-- プレイヤー1 -->
+    <!-- プレイヤー1 (アイテム読取が左、キャラ読取が右) -->
     <div class="player-container">
       <h3 id="p1-title" style="margin: 4px 0; font-size: 0.9rem;">プレイヤー 1</h3>
-      <div id="p1-action-box" style="margin-bottom: 4px;">
-        <button id="p1-item-btn" class="btn-pukkuri btn-item" onclick="triggerScan('item')" disabled>アイテム読取</button>
-        <button class="btn-pukkuri btn-char" onclick="triggerScan('char')">キャラ読取</button>
+      <div style="margin-bottom: 4px;">
+        <button id="p1-item-btn" class="btn-pukkuri btn-item" onclick="triggerScan('p1', 'item')">アイテム読取</button>
+        <button id="p1-char-btn" class="btn-pukkuri btn-char" onclick="triggerScan('p1', 'char')">キャラ読取</button>
       </div>
       <div class="stage p1-layout">
         <div class="unit-box">
@@ -189,12 +198,12 @@
       <div id="p1-card" class="card">未読み込み</div>
     </div>
 
-    <!-- プレイヤー2 -->
+    <!-- プレイヤー2 (キャラ読取が左、アイテム読取が右 ※逆の配置) -->
     <div class="player-container">
       <h3 id="p2-title" style="margin: 4px 0; font-size: 0.9rem;">プレイヤー 2</h3>
-      <div id="p2-action-box" style="margin-bottom: 4px; display: none;">
-        <button class="btn-pukkuri btn-char" onclick="triggerScan('char')">キャラ読取</button>
-        <button id="p2-item-btn" class="btn-pukkuri btn-item" onclick="triggerScan('item')" disabled>アイテム読取</button>
+      <div style="margin-bottom: 4px;">
+        <button id="p2-char-btn" class="btn-pukkuri btn-char" onclick="triggerScan('p2', 'char')">キャラ読取</button>
+        <button id="p2-item-btn" class="btn-pukkuri btn-item" onclick="triggerScan('p2', 'item')">アイテム読取</button>
       </div>
       <div class="stage p2-layout">
         <div class="unit-box">
@@ -220,13 +229,18 @@
     let conn = null;
     let isHost = false;
     let myRole = 'p1';
+    let roomSelected = false; 
     let activePresetIndex = null;
     let myCurrentRoomId = '';
 
     let p1 = { char: null, item: null };
     let p2 = { char: null, item: null };
 
-    let scanTarget = 'char';
+    // バトル中のライブHP追跡用
+    let battleState = { p1CurrentHp: 0, p1MaxHp: 0, p2CurrentHp: 0, p2MaxHp: 0, isBattling: false };
+
+    let scanTargetPlayer = 'p1';
+    let scanTargetType = 'char';
     let codeReader = null;
     let videoElement = null, overlayCanvas = null;
     let animationFrameId = null, isScanning = false;
@@ -321,10 +335,10 @@
       let item = { code, type: selectedType, hp: 0, atk: 0, def: 0, spd: 0, eva: 0, crt: 0, name: "アイテム", desc: "", rarity: 1 };
       let statRatio = 0;
       if (selectedType === 'hp') { item.hp = (h % 2000) + 1000; item.name = "命のハート"; item.desc = `HP+${item.hp}`; statRatio = (item.hp - 1000) / 2000; }
-      else if (selectedType === 'atk') { item.atk = (h % 1000) + 500; item.name = "勇気の剣"; item.desc = `攻撃+${item.atk}`; statRatio = (item.atk - 500) / 1000; }
-      else if (selectedType === 'def') { item.def = (h % 800) + 300; item.name = "守護の盾"; item.desc = `防御+${item.def}`; statRatio = (item.def - 300) / 800; }
+      else if (selectedType === 'atk') { item.atk = (h % 1000) + 500; item.name = "勇気の剣"; item.desc = `攻撃力+${item.atk}`; statRatio = (item.atk - 500) / 1000; }
+      else if (selectedType === 'def') { item.def = (h % 800) + 300; item.name = "守護の盾"; item.desc = `防御力+${item.def}`; statRatio = (item.def - 300) / 800; }
       else if (selectedType === 'spd') { item.spd = (h % 800) + 300; item.name = "疾風の靴"; item.desc = `素早さ+${item.spd}`; statRatio = (item.spd - 300) / 800; }
-      else if (selectedType === 'eva') { item.eva = ((h % 15) + 5) / 100; item.name = "幻影の指輪"; item.desc = `回避+${Math.round(item.eva * 100)}%`; statRatio = (item.eva * 100 - 5) / 15; }
+      else if (selectedType === 'eva') { item.eva = ((h % 15) + 5) / 100; item.name = "幻影の指輪"; item.desc = `回避率+${Math.round(item.eva * 100)}%`; statRatio = (item.eva * 100 - 5) / 15; }
       else if (selectedType === 'crt') { item.crt = ((h % 20) + 5) / 100; item.name = "必殺の指輪"; item.desc = `クリ+${Math.round(item.crt * 100)}%`; statRatio = (item.crt * 100 - 5) / 20; }
       item.rarity = Math.min(5, Math.floor(statRatio * 5) + 1);
       item.imageUrl = getRaritySvgItem(selectedType, item.rarity);
@@ -334,24 +348,26 @@
     function createRoom() {
       isHost = true;
       myRole = 'p1';
+      roomSelected = true;
       const customId = 'codebattle_' + Math.random().toString(36).substring(2, 8);
       peer = new Peer(customId);
 
       peer.on('open', (id) => {
         myCurrentRoomId = id;
-        document.getElementById('connection-status').innerText = "ホストとして待機中... (対戦相手を待っています)";
+        document.getElementById('connection-status').innerText = `ホスト待機中 (部屋ID: ${id})`;
         document.getElementById('lobby-controls').style.display = 'none';
-        document.getElementById('p1-action-box').style.display = 'block';
+        document.getElementById('reselect-btn').style.display = 'inline-block';
         document.getElementById('p1-title').innerText = "プレイヤー 1 (あなた)";
         document.getElementById('p2-title').innerText = "プレイヤー 2 (ゲスト)";
         
         document.getElementById('my-room-display').innerText = `あなたの部屋ID: ${id} (クリックでコピー)`;
+        updateUI();
       });
 
       peer.on('connection', (connection) => {
         conn = connection;
         setupConnection();
-        document.getElementById('connection-status').innerText = "対戦相手が接続しました！";
+        document.getElementById('connection-status').innerText = `対戦相手が接続しました`;
         sendMyData();
       });
       
@@ -365,6 +381,7 @@
     function showJoinControls() {
       document.getElementById('lobby-controls').style.display = 'none';
       document.getElementById('guest-controls').style.display = 'block';
+      document.getElementById('reselect-btn').style.display = 'inline-block';
     }
 
     function joinRoomByInput() {
@@ -374,6 +391,8 @@
 
       isHost = false;
       myRole = 'p2';
+      roomSelected = true;
+      myCurrentRoomId = inputVal;
       
       if (!peer || peer.destroyed) {
         peer = new Peer();
@@ -383,6 +402,25 @@
         conn = peer.connect(inputVal);
         setupConnection();
       });
+    }
+
+    function resetRoleSelection() {
+      stopCamera();
+      if (conn) { conn.close(); conn = null; }
+      if (peer) { peer.destroy(); peer = null; }
+      isHost = false;
+      myRole = 'p1';
+      roomSelected = false;
+      myCurrentRoomId = '';
+
+      document.getElementById('connection-status').innerText = "オフライン (ローカル)";
+      document.getElementById('lobby-controls').style.display = 'block';
+      document.getElementById('guest-controls').style.display = 'none';
+      document.getElementById('reselect-btn').style.display = 'none';
+      document.getElementById('my-room-display').innerText = "";
+      document.getElementById('p1-title').innerText = "プレイヤー 1";
+      document.getElementById('p2-title').innerText = "プレイヤー 2";
+      updateUI();
     }
 
     async function pasteRoomId() {
@@ -406,14 +444,15 @@
 
     function setupConnection() {
       conn.on('open', () => {
-        document.getElementById('connection-status').innerText = "部屋に接続しました！";
+        document.getElementById('connection-status').innerText = `部屋に接続しました`;
         document.getElementById('lobby-controls').style.display = 'none';
         document.getElementById('guest-controls').style.display = 'none';
+        document.getElementById('reselect-btn').style.display = 'inline-block';
         if (!isHost) {
           document.getElementById('p1-title').innerText = "プレイヤー 1 (相手)";
           document.getElementById('p2-title').innerText = "プレイヤー 2 (あなた)";
-          document.getElementById('p2-action-box').style.display = 'block';
         }
+        updateUI();
         sendMyData();
         conn.send({ type: 'REQUEST_SYNC' });
       });
@@ -454,12 +493,14 @@
           document.getElementById('room-id-input').value = hashId;
           document.getElementById('lobby-controls').style.display = 'none';
           document.getElementById('guest-controls').style.display = 'block';
+          document.getElementById('reselect-btn').style.display = 'inline-block';
         }
       }
     });
 
-    function triggerScan(target) {
-      scanTarget = target;
+    function triggerScan(targetPlayer, targetType) {
+      scanTargetPlayer = targetPlayer;
+      scanTargetType = targetType;
       startScanner();
     }
 
@@ -480,8 +521,10 @@
             stopCamera();
             soundEffects.attack();
 
-            let activePlayer = (myRole === 'p1') ? p1 : p2;
-            if (scanTarget === 'char') {
+            let activePlayerKey = roomSelected ? myRole : scanTargetPlayer;
+            let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
+
+            if (scanTargetType === 'char') {
               activePlayer.char = generateCharacter(code);
             } else {
               activePlayer.item = generateItem(code);
@@ -499,12 +542,31 @@
       renderCard('p1', p1);
       renderCard('p2', p2);
 
-      if (myRole === 'p1') {
+      const isConnected = (conn && conn.open);
+
+      if (!roomSelected) {
+        document.getElementById('p1-char-btn').disabled = false;
         document.getElementById('p1-item-btn').disabled = !p1.char;
-        document.getElementById('battle-btn').disabled = !(p1.char && p2.char && isHost);
-      } else {
+        document.getElementById('p2-char-btn').disabled = false;
         document.getElementById('p2-item-btn').disabled = !p2.char;
-        document.getElementById('battle-btn').disabled = true;
+
+        document.getElementById('battle-btn').disabled = !(p1.char && p2.char);
+      } else {
+        if (myRole === 'p1') {
+          document.getElementById('p1-char-btn').disabled = false;
+          document.getElementById('p1-item-btn').disabled = !p1.char;
+          document.getElementById('p2-char-btn').disabled = true;
+          document.getElementById('p2-item-btn').disabled = true;
+
+          document.getElementById('battle-btn').disabled = !(p1.char && p2.char && isHost);
+        } else {
+          document.getElementById('p1-char-btn').disabled = true;
+          document.getElementById('p1-item-btn').disabled = true;
+          document.getElementById('p2-char-btn').disabled = false;
+          document.getElementById('p2-item-btn').disabled = !p2.char;
+
+          document.getElementById('battle-btn').disabled = true;
+        }
       }
     }
 
@@ -518,13 +580,17 @@
       if (!player.char) {
         cardEl.innerHTML = "未読み込み";
         imgBoxEl.innerHTML = `<span style="color:#888; font-size:9px;">未設定</span>`;
+        imgBoxEl.className = "img-box";
         charStarsEl.innerHTML = "";
         itemBoxEl.innerHTML = `<span style="color:#888; font-size:8px;">なし</span>`;
         itemStarsEl.innerHTML = "";
         return;
       }
       const c = player.char; const i = player.item;
-      const totalHp = c.hp + (i ? i.hp : 0);
+      const totalHp = battleState.isBattling ? 
+        (playerKey === 'p1' ? battleState.p1CurrentHp : battleState.p2CurrentHp) : 
+        (c.hp + (i ? i.hp : 0));
+      const maxHp = c.hp + (i ? i.hp : 0);
       const totalAtk = c.atk + (i ? i.atk : 0);
       const totalDef = c.def + (i ? i.def : 0);
       const totalSpd = c.spd + (i ? i.spd : 0);
@@ -533,6 +599,21 @@
 
       imgBoxEl.innerHTML = `<img src="${c.imageUrl}" class="char-img">`;
       charStarsEl.innerText = "★".repeat(c.rarity);
+      
+      // HPに応じた色クラスの動的適用
+      let hpClass = "hp-normal";
+      let boxHpClass = "";
+      if (totalHp <= 0) {
+        hpClass = "hp-danger-text";
+        if (battleState.isBattling) boxHpClass = "hp-danger";
+      } else if (totalHp <= maxHp / 2) {
+        hpClass = "hp-caution-text";
+        if (battleState.isBattling) boxHpClass = "hp-caution";
+      }
+
+      if (!imgBoxEl.classList.contains('win-border') && !imgBoxEl.classList.contains('lose-border')) {
+        imgBoxEl.className = `img-box ${boxHpClass}`;
+      }
       
       if (i) {
         itemBoxEl.innerHTML = `<img src="${i.imageUrl}" class="item-img" title="${i.name}">`;
@@ -552,11 +633,11 @@
       cardEl.innerHTML = 
         `<div class="card-line"><b>名前: ${c.name}</b></div>` +
         `<div class="card-line" style="color:#aaa; font-size:10px;">コード：${c.code}</div>` +
-        `<div class="card-line">HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span>${hpPlus}</div>` +
-        `<div class="card-line">攻撃: ${totalAtk}${atkPlus}</div>` +
-        `<div class="card-line">防御: ${totalDef}${defPlus}</div>` +
+        `<div class="card-line">HP: <span id="${playerKey}-hp-val" class="${hpClass}">${totalHp}</span>/${maxHp}${hpPlus}</div>` +
+        `<div class="card-line">攻撃力: ${totalAtk}${atkPlus}</div>` +
+        `<div class="card-line">防御力: ${totalDef}${defPlus}</div>` +
         `<div class="card-line">素早さ: ${totalSpd}${spdPlus}</div>` +
-        `<div class="card-line">回避: ${totalEva}%${evaPlus}</div>` +
+        `<div class="card-line">回避率: ${totalEva}%${evaPlus}</div>` +
         `<div class="card-line">クリティカル: ${totalCrt}%${crtPlus}</div>` +
         (i ? `<div class="card-line" style="color:#a78bfa; margin-top:4px;">装備: ${i.name} [${i.desc}]</div>` +
              `<div class="card-line" style="color:#aaa; font-size:10px;">装備コード：${i.code}</div>` : '');
@@ -564,27 +645,30 @@
 
     function resetAll() {
       stopCamera();
+      battleState.isBattling = false;
       p1 = { char: null, item: null };
       p2 = { char: null, item: null };
       document.querySelectorAll('.result-overlay').forEach(el => el.remove());
       document.querySelectorAll('.img-box').forEach(el => {
-        el.classList.remove('win-border', 'lose-border');
+        el.className = "img-box";
       });
       updateUI();
       sendMyData();
     }
 
     function saveCurrentPreset() {
-      const myData = (myRole === 'p1') ? p1 : p2;
-      if (!myData.char) {
+      let activePlayerKey = roomSelected ? myRole : 'p1';
+      let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
+
+      if (!activePlayer.char) {
         alert('保存するキャラクターが読み込まれていません。');
         return;
       }
-      const presetName = prompt('この編成の名前を入力してください:', myData.char.name + (myData.item ? `+${myData.item.name}` : ''));
+      const presetName = prompt('この編成の名前を入力してください:', activePlayer.char.name + (activePlayer.item ? `+${activePlayer.item.name}` : ''));
       if (!presetName) return;
 
       let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
-      presets.push({ name: presetName, char: myData.char, item: myData.item, wins: 0, losses: 0 });
+      presets.push({ name: presetName, char: activePlayer.char, item: activePlayer.item, wins: 0, losses: 0 });
       localStorage.setItem('code_battle_presets', JSON.stringify(presets));
       activePresetIndex = presets.length - 1;
       loadPresetList();
@@ -612,7 +696,8 @@
       let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
       const targetPreset = presets[index];
       if (targetPreset) {
-        let activePlayer = (myRole === 'p1') ? p1 : p2;
+        let activePlayerKey = roomSelected ? myRole : 'p1';
+        let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
         activePlayer.char = targetPreset.char;
         activePlayer.item = targetPreset.item;
         updateUI();
@@ -635,9 +720,11 @@
     }
 
     function startBattle() {
-      if (!isHost) return;
+      if (roomSelected && !isHost) return;
       const seed = Math.random();
-      conn.send({ type: 'START_BATTLE', seed: seed });
+      if (conn && conn.open) {
+        conn.send({ type: 'START_BATTLE', seed: seed });
+      }
       executeBattleAnimation(seed);
     }
 
@@ -669,29 +756,33 @@
       }, 200);
     }
 
-    function updateHpDisplay(targetKey, currentHp, maxHp) {
-      const hpEl = document.getElementById(`${targetKey}-hp-val`);
-      if (hpEl) hpEl.innerText = currentHp;
-    }
-
     function setGameResult(winnerKey, loserKey) {
       const winBox = document.getElementById(`${winnerKey}-img-box`);
-      winBox.classList.add('win-border');
+      winBox.className = "img-box win-border";
       const winText = document.createElement('div'); winText.className = 'result-overlay win'; winText.innerText = 'WIN'; winBox.appendChild(winText);
 
       const loseBox = document.getElementById(`${loserKey}-img-box`);
-      loseBox.classList.add('lose-border');
+      loseBox.className = "img-box lose-border hp-danger";
       const loseText = document.createElement('div'); loseText.className = 'result-overlay lose'; loseText.innerText = 'LOSE'; loseBox.appendChild(loseText);
 
-      const myWinningKey = (myRole === 'p1') ? 'p1' : 'p2';
-      const isMyWin = (winnerKey === myWinningKey);
+      let activePlayerKey = roomSelected ? myRole : 'p1';
+      const isMyWin = (winnerKey === activePlayerKey);
       recordPresetResult(isMyWin);
+
+      // 対戦終了後、「対戦開始」ボタンの色を再有効化して戻す
+      document.getElementById('battle-btn').disabled = false;
     }
 
     function executeBattleAnimation(seed) {
       document.getElementById('battle-btn').disabled = true;
       let f1 = getFinalStats(p1);
       let f2 = getFinalStats(p2);
+
+      battleState.isBattling = true;
+      battleState.p1CurrentHp = f1.hp;
+      battleState.p1MaxHp = f1.maxHp;
+      battleState.p2CurrentHp = f2.hp;
+      battleState.p2MaxHp = f2.maxHp;
 
       let turn = (f1.spd >= f2.spd) ? 1 : 2;
       let turnCount = 1;
@@ -700,7 +791,7 @@
         if (f1.hp <= 0 || f2.hp <= 0 || turnCount > 25) {
           clearInterval(timer);
           if (f1.hp > f2.hp) { setGameResult('p1', 'p2'); }
-          else if (f2.hp > f1.hp) { setGameResult('p2', 'p1'); }
+          else { setGameResult('p2', 'p1'); }
           return;
         }
 
@@ -717,7 +808,11 @@
           if (isCrit) damage = Math.floor(damage * 1.5);
           
           defender.hp = Math.max(0, defender.hp - damage);
-          updateHpDisplay(defenderKey, defender.hp, defender.maxHp);
+          
+          if (defenderKey === 'p1') battleState.p1CurrentHp = defender.hp;
+          else battleState.p2CurrentHp = defender.hp;
+
+          updateUI();
           performAttackAnimation(attackerKey, defenderKey, isCrit ? `CRITICAL! ${damage}` : `-${damage}`, false, isCrit);
         }
 
