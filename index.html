@@ -52,8 +52,8 @@
       display: flex; align-items: center; justify-content: center; border: 3px solid #48bb78;
       transition: border-color 0.3s ease; box-sizing: border-box; box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
     }
-    .img-box.hp-caution { border-color: #ed8936 !important; } /* HP半分以下 */
-    .img-box.hp-danger  { border-color: #e53e3e !important; } /* HPゼロ */
+    .img-box.hp-caution { border-color: #ed8936 !important; }
+    .img-box.hp-danger  { border-color: #e53e3e !important; }
     .img-box.win-border  { border-color: #3182ce !important; }
     .img-box.lose-border { border-color: #718096 !important; }
 
@@ -129,7 +129,7 @@
       background: linear-gradient(135deg, #ff0055 0%, #ff5500 50%, #ffcc00 100%);
       border: 2px solid #fff; border-radius: 30px; box-shadow: 0 5px 0 #990022; cursor: pointer; margin: 6px 4px;
     }
-    .btn-battle-cool:disabled { background: #555; border-color: #888; box-shadow: 0 5px 0 #333; opacity: 0.5; cursor: not-allowed; }
+    .btn-battle-cool:disabled { background: #555 !important; border-color: #888 !important; box-shadow: 0 5px 0 #333 !important; opacity: 0.5 !important; cursor: not-allowed !important; }
 
     .preset-panel { background: #222; padding: 6px; border-radius: 8px; margin: 6px auto; max-width: 400px; font-size: 0.8rem; border: 1px solid #444; }
     select { background: #333; color: #fff; border: 1px solid #555; padding: 3px; border-radius: 4px; font-size: 0.8rem; }
@@ -236,7 +236,6 @@
     let p1 = { char: null, item: null };
     let p2 = { char: null, item: null };
 
-    // バトル中のライブHP追跡用
     let battleState = { p1CurrentHp: 0, p1MaxHp: 0, p2CurrentHp: 0, p2MaxHp: 0, isBattling: false };
 
     let scanTargetPlayer = 'p1';
@@ -354,7 +353,7 @@
 
       peer.on('open', (id) => {
         myCurrentRoomId = id;
-        document.getElementById('connection-status').innerText = `ホスト待機中 (部屋ID: ${id})`;
+        document.getElementById('connection-status').innerText = `ホスト待機中 [ホスト] (部屋ID: ${id})`;
         document.getElementById('lobby-controls').style.display = 'none';
         document.getElementById('reselect-btn').style.display = 'inline-block';
         document.getElementById('p1-title').innerText = "プレイヤー 1 (あなた)";
@@ -367,7 +366,7 @@
       peer.on('connection', (connection) => {
         conn = connection;
         setupConnection();
-        document.getElementById('connection-status').innerText = `対戦相手が接続しました`;
+        document.getElementById('connection-status').innerText = `対戦相手が接続しました [ホスト]`;
         sendMyData();
       });
       
@@ -444,7 +443,8 @@
 
     function setupConnection() {
       conn.on('open', () => {
-        document.getElementById('connection-status').innerText = `部屋に接続しました`;
+        const roleText = isHost ? "[ホスト]" : "[ゲスト]";
+        document.getElementById('connection-status').innerText = `部屋に接続しました ${roleText}`;
         document.getElementById('lobby-controls').style.display = 'none';
         document.getElementById('guest-controls').style.display = 'none';
         document.getElementById('reselect-btn').style.display = 'inline-block';
@@ -558,6 +558,7 @@
           document.getElementById('p2-char-btn').disabled = true;
           document.getElementById('p2-item-btn').disabled = true;
 
+          // ホスト側のみ対戦ボタンの有効性を判定
           document.getElementById('battle-btn').disabled = !(p1.char && p2.char && isHost);
         } else {
           document.getElementById('p1-char-btn').disabled = true;
@@ -565,6 +566,7 @@
           document.getElementById('p2-char-btn').disabled = false;
           document.getElementById('p2-item-btn').disabled = !p2.char;
 
+          // ゲスト側は強制的に無効（灰色）に固定
           document.getElementById('battle-btn').disabled = true;
         }
       }
@@ -600,7 +602,6 @@
       imgBoxEl.innerHTML = `<img src="${c.imageUrl}" class="char-img">`;
       charStarsEl.innerText = "★".repeat(c.rarity);
       
-      // HPに応じた色クラスの動的適用
       let hpClass = "hp-normal";
       let boxHpClass = "";
       if (totalHp <= 0) {
@@ -721,11 +722,17 @@
 
     function startBattle() {
       if (roomSelected && !isHost) return;
-      const seed = Math.random();
+      const seed = Math.random(); // ホストが乱数を決定
       if (conn && conn.open) {
         conn.send({ type: 'START_BATTLE', seed: seed });
       }
       executeBattleAnimation(seed);
+    }
+
+    // 乱数生成器（シード値対応の簡易PRNG）
+    function seededRandom(seed) {
+      let x = Math.sin(seed++) * 10000;
+      return x - Math.floor(x);
     }
 
     function getFinalStats(player) {
@@ -769,8 +776,10 @@
       const isMyWin = (winnerKey === activePlayerKey);
       recordPresetResult(isMyWin);
 
-      // 対戦終了後、「対戦開始」ボタンの色を再有効化して戻す
-      document.getElementById('battle-btn').disabled = false;
+      // ホストのみ対戦ボタンを再度有効化
+      if (!roomSelected || isHost) {
+        document.getElementById('battle-btn').disabled = false;
+      }
     }
 
     function executeBattleAnimation(seed) {
@@ -786,6 +795,7 @@
 
       let turn = (f1.spd >= f2.spd) ? 1 : 2;
       let turnCount = 1;
+      let currentSeed = seed;
 
       const timer = setInterval(() => {
         if (f1.hp <= 0 || f2.hp <= 0 || turnCount > 25) {
@@ -800,10 +810,16 @@
         let attacker = (turn === 1) ? f1 : f2;
         let defender = (turn === 1) ? f2 : f1;
 
-        if (Math.random() < defender.eva) {
+        // 同期されたシード値を使って判定
+        currentSeed += 0.123;
+        let randEva = seededRandom(currentSeed);
+        currentSeed += 0.456;
+        let randCrit = seededRandom(currentSeed);
+
+        if (randEva < defender.eva) {
           performAttackAnimation(attackerKey, defenderKey, "MISS!", true, false);
         } else {
-          let isCrit = Math.random() < attacker.crt;
+          let isCrit = randCrit < attacker.crt;
           let damage = Math.max(100, attacker.atk - defender.def);
           if (isCrit) damage = Math.floor(damage * 1.5);
           
