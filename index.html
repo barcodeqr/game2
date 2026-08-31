@@ -29,7 +29,7 @@
       background: #252525; padding: 8px; border-radius: 10px; max-width: 400px;
       margin: 5px auto; border: 1px solid #444; font-size: 0.85rem;
     }
-    .online-panel input { padding: 4px; border-radius: 4px; border: 1px solid #555; background: #333; color: #fff; width: 140px; text-align: center; }
+    .online-panel input { padding: 4px; border-radius: 4px; border: 1px solid #555; background: #333; color: #fff; width: 150px; text-align: center; }
 
     /* 2カラムレイアウト */
     #slots { display: flex; justify-content: center; gap: 6px; max-width: 900px; margin: 0 auto; flex-wrap: nowrap; }
@@ -152,7 +152,8 @@
     </div>
     
     <div id="guest-controls" style="margin-top: 4px; display: none;">
-      <input type="text" id="room-id-input" placeholder="部屋IDまたは招待リンク">
+      <!-- 最初から codebattle_ が入った状態に修正 -->
+      <input type="text" id="room-id-input" value="codebattle_">
       <button class="btn-pukkuri btn-basic" onclick="joinRoomByInput()">参加</button>
       <button class="btn-pukkuri btn-basic" onclick="pasteRoomId()" title="クリップボードから貼り付け">📋</button>
     </div>
@@ -178,7 +179,7 @@
   <hr style="border-color:#444; margin: 6px 0;">
 
   <div id="slots">
-    <!-- プレイヤー1 (アイテム読取が左、キャラ読取が右) -->
+    <!-- プレイヤー1 -->
     <div class="player-container">
       <h3 id="p1-title" style="margin: 4px 0; font-size: 0.9rem;">プレイヤー 1</h3>
       <div style="margin-bottom: 4px;">
@@ -198,7 +199,7 @@
       <div id="p1-card" class="card">未読み込み</div>
     </div>
 
-    <!-- プレイヤー2 (キャラ読取が左、アイテム読取が右 ※逆の配置) -->
+    <!-- プレイヤー2 -->
     <div class="player-container">
       <h3 id="p2-title" style="margin: 4px 0; font-size: 0.9rem;">プレイヤー 2</h3>
       <div style="margin-bottom: 4px;">
@@ -385,7 +386,7 @@
 
     function joinRoomByInput() {
       let inputVal = document.getElementById('room-id-input').value.trim();
-      if (!inputVal) { alert('部屋IDを入力してください'); return; }
+      if (!inputVal || inputVal === 'codebattle_') { alert('部屋IDを入力してください'); return; }
       if (inputVal.includes('#')) { inputVal = inputVal.split('#')[1]; }
 
       isHost = false;
@@ -417,6 +418,7 @@
       document.getElementById('guest-controls').style.display = 'none';
       document.getElementById('reselect-btn').style.display = 'none';
       document.getElementById('my-room-display').innerText = "";
+      document.getElementById('room-id-input').value = "codebattle_";
       document.getElementById('p1-title').innerText = "プレイヤー 1";
       document.getElementById('p2-title').innerText = "プレイヤー 2";
       updateUI();
@@ -542,8 +544,6 @@
       renderCard('p1', p1);
       renderCard('p2', p2);
 
-      const isConnected = (conn && conn.open);
-
       if (!roomSelected) {
         document.getElementById('p1-char-btn').disabled = false;
         document.getElementById('p1-item-btn').disabled = !p1.char;
@@ -558,7 +558,6 @@
           document.getElementById('p2-char-btn').disabled = true;
           document.getElementById('p2-item-btn').disabled = true;
 
-          // ホスト側のみ対戦ボタンの有効性を判定
           document.getElementById('battle-btn').disabled = !(p1.char && p2.char && isHost);
         } else {
           document.getElementById('p1-char-btn').disabled = true;
@@ -566,7 +565,6 @@
           document.getElementById('p2-char-btn').disabled = false;
           document.getElementById('p2-item-btn').disabled = !p2.char;
 
-          // ゲスト側は強制的に無効（灰色）に固定
           document.getElementById('battle-btn').disabled = true;
         }
       }
@@ -582,7 +580,9 @@
       if (!player.char) {
         cardEl.innerHTML = "未読み込み";
         imgBoxEl.innerHTML = `<span style="color:#888; font-size:9px;">未設定</span>`;
-        imgBoxEl.className = "img-box";
+        if (!imgBoxEl.classList.contains('win-border') && !imgBoxEl.classList.contains('lose-border')) {
+          imgBoxEl.className = "img-box";
+        }
         charStarsEl.innerHTML = "";
         itemBoxEl.innerHTML = `<span style="color:#888; font-size:8px;">なし</span>`;
         itemStarsEl.innerHTML = "";
@@ -602,15 +602,16 @@
       imgBoxEl.innerHTML = `<img src="${c.imageUrl}" class="char-img">`;
       charStarsEl.innerText = "★".repeat(c.rarity);
       
-      let hpClass = "hp-normal";
       let boxHpClass = "";
       if (totalHp <= 0) {
-        hpClass = "hp-danger-text";
         if (battleState.isBattling) boxHpClass = "hp-danger";
       } else if (totalHp <= maxHp / 2) {
-        hpClass = "hp-caution-text";
         if (battleState.isBattling) boxHpClass = "hp-caution";
       }
+
+      let hpClass = "hp-normal";
+      if (totalHp <= 0) hpClass = "hp-danger-text";
+      else if (totalHp <= maxHp / 2) hpClass = "hp-caution-text";
 
       if (!imgBoxEl.classList.contains('win-border') && !imgBoxEl.classList.contains('lose-border')) {
         imgBoxEl.className = `img-box ${boxHpClass}`;
@@ -722,14 +723,13 @@
 
     function startBattle() {
       if (roomSelected && !isHost) return;
-      const seed = Math.random(); // ホストが乱数を決定
+      const seed = Math.random();
       if (conn && conn.open) {
         conn.send({ type: 'START_BATTLE', seed: seed });
       }
       executeBattleAnimation(seed);
     }
 
-    // 乱数生成器（シード値対応の簡易PRNG）
     function seededRandom(seed) {
       let x = Math.sin(seed++) * 10000;
       return x - Math.floor(x);
@@ -776,7 +776,6 @@
       const isMyWin = (winnerKey === activePlayerKey);
       recordPresetResult(isMyWin);
 
-      // ホストのみ対戦ボタンを再度有効化
       if (!roomSelected || isHost) {
         document.getElementById('battle-btn').disabled = false;
       }
@@ -784,6 +783,13 @@
 
     function executeBattleAnimation(seed) {
       document.getElementById('battle-btn').disabled = true;
+
+      // 前回の勝敗枠やオーバーレイを完全にクリアして初期化
+      document.querySelectorAll('.result-overlay').forEach(el => el.remove());
+      document.querySelectorAll('.img-box').forEach(el => {
+        el.className = "img-box";
+      });
+
       let f1 = getFinalStats(p1);
       let f2 = getFinalStats(p2);
 
@@ -792,6 +798,9 @@
       battleState.p1MaxHp = f1.maxHp;
       battleState.p2CurrentHp = f2.hp;
       battleState.p2MaxHp = f2.maxHp;
+
+      // HP変更を反映するために一度UIを更新
+      updateUI();
 
       let turn = (f1.spd >= f2.spd) ? 1 : 2;
       let turnCount = 1;
@@ -810,7 +819,6 @@
         let attacker = (turn === 1) ? f1 : f2;
         let defender = (turn === 1) ? f2 : f1;
 
-        // 同期されたシード値を使って判定
         currentSeed += 0.123;
         let randEva = seededRandom(currentSeed);
         currentSeed += 0.456;
