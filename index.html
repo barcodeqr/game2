@@ -3,215 +3,94 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>コードバトる</title>
-  <!-- ZXing ライブラリを読み込み -->
+  <title>コードバトる - オンライン対戦版</title>
+  <!-- ZXing ライブラリ -->
   <script src="https://unpkg.com/@zxing/library@latest"></script>
+  <!-- PeerJS ライブラリ (P2P通信用) -->
+  <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
   <style>
-    body { font-family: sans-serif; background: #1a1a1a; color: #fff; margin: 10px; text-align: center; }
-    
-    h1 { font-size: 1.5rem; margin: 10px 0; }
+    body { font-family: sans-serif; background: #1a1a1a; color: #fff; margin: 5px; text-align: center; }
+    h1 { font-size: 1.4rem; margin: 8px 0; }
     
     #interactive.viewport {
-      width: 100%;
-      max-width: 350px;
-      height: 180px;
-      margin: 0 auto 5px;
-      overflow: hidden;
-      position: relative;
-      background: #000;
-      border-radius: 12px;
-      box-shadow: 0 0 15px rgba(0,255,200,0.3);
+      width: 100%; max-width: 350px; height: 160px; margin: 0 auto 5px;
+      overflow: hidden; position: relative; background: #000;
+      border-radius: 12px; box-shadow: 0 0 15px rgba(0,255,200,0.3);
     }
-    
-    #interactive.viewport video { 
-      width: 100%; 
-      height: 100%; 
-      object-fit: cover; 
-    }
-
-    #overlay-canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 15;
-    }
-    
+    #interactive.viewport video { width: 100%; height: 100%; object-fit: cover; }
+    #overlay-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 15; }
     .scan-guide {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 80%;
-      height: 50%;
-      border: 2px dashed #00ffcc;
-      border-radius: 8px;
-      pointer-events: none;
-      z-index: 5;
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 80%; height: 50%; border: 2px dashed #00ffcc; border-radius: 8px; pointer-events: none; z-index: 5;
     }
 
-    #slots {
-      display: flex;
-      justify-content: center;
-      gap: 10px;
-      max-width: 900px;
-      margin: 0 auto;
-      flex-wrap: wrap;
+    /* オンライン接続パネル */
+    .online-panel {
+      background: #252525; padding: 8px; border-radius: 10px; max-width: 400px;
+      margin: 5px auto; border: 1px solid #444; font-size: 0.85rem;
     }
+    .online-panel input { padding: 4px; border-radius: 4px; border: 1px solid #555; background: #333; color: #fff; width: 110px; text-align: center; }
+
+    /* 2カラムを強制キープ */
+    #slots { display: flex; justify-content: center; gap: 6px; max-width: 900px; margin: 0 auto; flex-wrap: nowrap; }
     .player-container {
-      flex: 1;
-      min-width: 280px;
-      max-width: 400px;
-      background: #2a2a2a;
-      padding: 10px;
-      border-radius: 12px;
-      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 4px 10px rgba(0,0,0,0.5);
+      flex: 1; min-width: 0; width: 50%; background: #2a2a2a;
+      padding: 6px; border-radius: 10px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 4px 10px rgba(0,0,0,0.5);
+      box-sizing: border-box;
     }
 
-    .card { 
-      background: #333; 
-      border: 1px solid #444; 
-      border-radius: 8px; 
-      padding: 8px; 
-      margin: 6px 0; 
-      text-align: left; 
-      font-size: 0.85rem; 
-      word-break: break-all;
-    }
-    
-    /* ステータス行を縦並び（ブロック）にするためのスタイル */
-    .card-line {
-      display: block;
-      margin-bottom: 2px;
-      line-height: 1.4;
-    }
+    .card { background: #333; border: 1px solid #444; border-radius: 8px; padding: 6px; margin: 4px 0; text-align: left; font-size: 0.75rem; word-break: break-all; }
+    .card-line { display: block; margin-bottom: 2px; line-height: 1.3; }
 
-    .stage {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      margin-bottom: 5px;
-    }
-    
+    .stage { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px; }
     .stage.p1-layout { flex-direction: row-reverse; }
     .stage.p2-layout { flex-direction: row; }
 
-    .unit-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
+    .unit-box { display: flex; flex-direction: column; align-items: center; }
     .img-box {
-      position: relative;
-      width: 90px;
-      height: 90px;
-      background: #222;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 3px solid #48bb78;
-      transition: border-color 0.3s ease;
-      box-sizing: border-box;
-      box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+      position: relative; width: 75px; height: 75px; background: #222; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; border: 3px solid #48bb78;
+      transition: border-color 0.3s ease; box-sizing: border-box; box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
     }
-
-    .img-box.hp-warning-border { border-color: #ecc94b; }
-    .img-box.hp-danger-border  { border-color: #f56565; }
     .img-box.win-border  { border-color: #3182ce !important; }
     .img-box.lose-border { border-color: #e53e3e !important; }
 
     .result-overlay {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-size: 26px;
-      font-weight: 900;
-      font-family: sans-serif;
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 22px; font-weight: 900; font-family: sans-serif;
       text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
-      pointer-events: none;
-      z-index: 20;
+      pointer-events: none; z-index: 20;
     }
     .result-overlay.win  { color: #63b3ed; }
     .result-overlay.lose { color: #feb2b2; }
 
     .item-box {
-      width: 60px;
-      height: 60px;
-      background: #222;
-      border: 2px dashed #666;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      box-sizing: border-box;
-      overflow: hidden;
+      width: 50px; height: 50px; background: #222; border: 2px dashed #666;
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      position: relative; box-sizing: border-box; overflow: hidden;
     }
-
-    .rarity-stars {
-      font-size: 12px;
-      color: #ffd700;
-      margin-top: 2px;
-      font-weight: bold;
-      letter-spacing: 1px;
-      height: 16px;
-      text-shadow: 0 0 5px rgba(255,215,0,0.8);
-    }
-
-    .char-img, .item-img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      box-sizing: border-box;
-    }
+    .rarity-stars { font-size: 11px; color: #ffd700; margin-top: 2px; font-weight: bold; letter-spacing: 1px; height: 14px; text-shadow: 0 0 5px rgba(255,215,0,0.8); }
+    .char-img, .item-img { width: 100%; height: 100%; object-fit: contain; box-sizing: border-box; }
 
     .attack-right { animation: attack-r 0.4s ease-in-out; }
     .attack-left  { animation: attack-l 0.4s ease-in-out; }
-    
-    @keyframes attack-r {
-      0% { transform: translateX(0); }
-      50% { transform: translateX(80px); }
-      100% { transform: translateX(0); }
-    }
-    @keyframes attack-l {
-      0% { transform: translateX(0); }
-      50% { transform: translateX(-80px); }
-      100% { transform: translateX(0); }
-    }
+    @keyframes attack-r { 0% { transform: translateX(0); } 50% { transform: translateX(50px); } 100% { transform: translateX(0); } }
+    @keyframes attack-l { 0% { transform: translateX(0); } 50% { transform: translateX(-50px); } 100% { transform: translateX(0); } }
 
     .shake { animation: shake-anim 0.4s ease-in-out; }
     @keyframes shake-anim {
-      0% { transform: translate(0, 0); }
-      20% { transform: translate(-10px, 0); }
-      40% { transform: translate(10px, 0); }
-      60% { transform: translate(-6px, 0); }
-      80% { transform: translate(6px, 0); }
-      100% { transform: translate(0, 0); }
+      0% { transform: translate(0, 0); } 20% { transform: translate(-8px, 0); } 40% { transform: translate(8px, 0); }
+      60% { transform: translate(-4px, 0); } 80% { transform: translate(4px, 0); } 100% { transform: translate(0, 0); }
     }
 
     .damage-pop {
-      position: absolute;
-      top: 10%;
-      left: 50%;
-      transform: translate(-50%, 0);
-      font-size: 20px;
-      font-weight: 900;
-      color: #ff3333;
+      position: absolute; top: 10%; left: 50%; transform: translate(-50%, 0);
+      font-size: 18px; font-weight: 900; color: #ff3333;
       text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
-      pointer-events: none;
-      animation: pop-anim 0.8s ease-out forwards;
-      white-space: nowrap;
-      z-index: 10;
+      pointer-events: none; animation: pop-anim 0.8s ease-out forwards; white-space: nowrap; z-index: 10;
     }
     .damage-pop.miss { color: #3399ff; }
-    .damage-pop.crit { color: #ffcc00; font-size: 24px; }
-    
+    .damage-pop.crit { color: #ffcc00; font-size: 22px; }
     @keyframes pop-anim {
       0% { opacity: 0; transform: translate(-50%, 10px) scale(0.5); }
       30% { opacity: 1; transform: translate(-50%, -20px) scale(1.3); }
@@ -219,285 +98,102 @@
     }
 
     .hp-normal { color: #48bb78; font-weight: bold; }
-    .hp-warning { color: #ecc94b; font-weight: bold; }
-    .hp-dead    { color: #f56565; font-weight: bold; }
+    .plus-stat { color: #38bdf8; font-weight: bold; margin-left: 4px; }
 
-    .battle-log { display: none; }
-
-    .preset-log { background: #181818; color: #fff; padding: 8px; max-height: 180px; overflow-y: auto; text-align: left; font-family: monospace; max-width: 600px; margin: 5px auto; border-radius: 8px; border: 1px solid #444; font-size: 12px; }
-    
-    .preset-item { 
-      border-bottom: 1px dashed #333; 
-      padding: 6px 0; 
-      display: flex; 
-      justify-content: space-between; 
-      align-items: center; 
-      flex-wrap: nowrap;
-    }
-    
-    .preset-item-content {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-    }
-
-    .btn-delete-item {
-      background: #dc3545; color: #fff; border: none; border-radius: 50%;
-      width: 22px; height: 22px; font-weight: bold; font-size: 12px; cursor: pointer;
-      padding: 0; line-height: 22px; text-align: center; flex-shrink: 0; margin-left: 8px;
-    }
-    .btn-delete-item:hover { background: #bd2130; }
-
-    .modal-overlay {
-      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center;
-    }
-    .modal-content {
-      background: #2b2b2b; border: 2px solid #555; padding: 20px; border-radius: 12px;
-      max-width: 300px; width: 80%; box-shadow: 0 5px 15px rgba(0,0,0,0.5); text-align: center;
-    }
-
-    .num-input {
-      width: 45px;
-      padding: 4px;
-      border-radius: 4px;
-      border: 1px solid #555;
-      background: #333;
-      color: #fff;
-      text-align: center;
-      font-size: 13px;
-    }
-
-    .load-box {
-      margin-top: 6px;
-      padding-top: 6px;
-      border-top: 1px dashed #444;
-    }
-
+    /* ボタンカラー個別設定（キャラ読取とアイテム読取の色変更） */
     .btn-pukkuri {
-      display: inline-block;
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: bold;
-      color: #fff;
-      background: linear-gradient(to bottom, #4cafff 0%, #0072ce 100%);
-      border: none;
-      border-radius: 20px;
-      box-shadow: 0 3px 0 #004b8d, 0 5px 6px rgba(0,0,0,0.3);
-      text-shadow: 0 -1px 1px rgba(0,0,0,0.3);
-      cursor: pointer;
-      margin: 4px 2px;
-      transition: all 0.1s ease;
-      outline: none;
-      user-select: none;
+      display: inline-block; padding: 5px 10px; font-size: 11px; font-weight: bold; color: #fff;
+      border: none; border-radius: 20px; box-shadow: 0 3px 0 rgba(0,0,0,0.3); cursor: pointer; margin: 2px 1px; outline: none;
     }
-    .btn-pukkuri:hover { background: linear-gradient(to bottom, #63bbfd 0%, #1882db 100%); }
-    .btn-pukkuri:active { transform: translateY(2px); box-shadow: 0 1px 0 #004b8d, 0 2px 3px rgba(0,0,0,0.3); }
-    .btn-pukkuri:disabled {
-      background: linear-gradient(to bottom, #555, #333);
-      box-shadow: 0 2px 0 #222;
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
+    .btn-char { background: linear-gradient(to bottom, #10b981 0%, #047857 100%); box-shadow: 0 3px 0 #065f46; }
+    .btn-char:hover { background: linear-gradient(to bottom, #34d399 0%, #059669 100%); }
+    .btn-char:active { transform: translateY(2px); box-shadow: 0 1px 0 #065f46; }
 
-    .btn-danger {
-      background: linear-gradient(to bottom, #ff5555 0%, #c0392b 100%);
-      box-shadow: 0 3px 0 #84251a, 0 5px 6px rgba(0,0,0,0.3);
-    }
-    .btn-danger:hover { background: linear-gradient(to bottom, #ff6b6b 0%, #d63031 100%); }
-    .btn-danger:active { box-shadow: 0 1px 0 #84251a; }
+    .btn-item { background: linear-gradient(to bottom, #8b5cf6 0%, #6d28d9 100%); box-shadow: 0 3px 0 #5b21b6; }
+    .btn-item:hover { background: linear-gradient(to bottom, #a78bfa 0%, #7c3aed 100%); }
+    .btn-item:active { transform: translateY(2px); box-shadow: 0 1px 0 #5b21b6; }
+    .btn-item:disabled { background: #555; box-shadow: 0 3px 0 #333; opacity: 0.5; cursor: not-allowed; }
 
-    .btn-sm {
-      padding: 4px 8px;
-      font-size: 11px;
-    }
+    .btn-basic { background: linear-gradient(to bottom, #4cafff 0%, #0072ce 100%); box-shadow: 0 3px 0 #004b8d; }
 
     .btn-reset {
-      display: inline-block;
-      padding: 10px 20px;
-      font-size: 16px;
-      font-weight: bold;
-      color: #fff;
-      background: linear-gradient(to bottom, #718096 0%, #4a5568 100%);
-      border: 2px solid #cbd5e0;
-      border-radius: 30px;
-      box-shadow: 0 4px 0 #2d3748, 0 6px 10px rgba(0,0,0,0.4);
-      cursor: pointer;
-      margin: 8px 4px;
-      transition: all 0.15s ease;
-      outline: none;
+      display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: bold; color: #fff;
+      background: linear-gradient(to bottom, #718096 0%, #4a5568 100%); border: 2px solid #cbd5e0;
+      border-radius: 30px; box-shadow: 0 4px 0 #2d3748; cursor: pointer; margin: 6px 4px;
     }
-    .btn-reset:hover { background: linear-gradient(to bottom, #a0aec0 0%, #718096 100%); }
-    .btn-reset:active { transform: translateY(3px); box-shadow: 0 1px 0 #2d3748; }
-
     .btn-battle-cool {
-      display: inline-block;
-      padding: 12px 30px;
-      font-size: 18px;
-      font-weight: 900;
-      font-family: 'Arial Black', sans-serif;
-      letter-spacing: 1px;
-      color: #fff;
+      display: inline-block; padding: 10px 24px; font-size: 16px; font-weight: 900; color: #fff;
       background: linear-gradient(135deg, #ff0055 0%, #ff5500 50%, #ffcc00 100%);
-      background-size: 200% 200%;
-      border: 2px solid #fff;
-      border-radius: 30px;
-      box-shadow: 0 6px 0 #990022, 0 8px 15px rgba(255,0,85,0.5), inset 0 2px 3px rgba(255,255,255,0.6);
-      text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
-      cursor: pointer;
-      margin: 8px 4px;
-      transition: all 0.15s ease;
-      animation: pulse-glow 2s infinite ease-in-out;
-      outline: none;
+      border: 2px solid #fff; border-radius: 30px; box-shadow: 0 5px 0 #990022; cursor: pointer; margin: 6px 4px;
     }
-    .btn-battle-cool:hover {
-      background-position: right center;
-      transform: scale(1.05);
-      box-shadow: 0 8px 0 #990022, 0 10px 20px rgba(255,85,0,0.7), inset 0 2px 3px rgba(255,255,255,0.8);
-    }
-    .btn-battle-cool:active {
-      transform: translateY(4px) scale(0.98);
-      box-shadow: 0 2px 0 #990022, 0 3px 6px rgba(255,0,85,0.4);
-    }
-    .btn-battle-cool:disabled {
-      background: linear-gradient(to bottom, #555, #333);
-      border-color: #666;
-      box-shadow: 0 3px 0 #222;
-      animation: none;
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    @keyframes pulse-glow {
-      0% { box-shadow: 0 6px 0 #990022, 0 0 10px rgba(255,0,85,0.4); }
-      50% { box-shadow: 0 6px 0 #990022, 0 0 20px rgba(255,204,0,0.8); }
-      100% { box-shadow: 0 6px 0 #990022, 0 0 10px rgba(255,0,85,0.4); }
-    }
-
-    @media screen and (max-width: 768px) {
-      body {
-        margin: 4px;
-      }
-      /* スマホ画面でも横並び（2カラム）を維持するための設定 */
-      #slots {
-        flex-direction: row;
-        flex-wrap: nowrap;
-        justify-content: space-between;
-        gap: 4px;
-      }
-      .player-container {
-        flex: 1;
-        min-width: 0;
-        max-width: 49%;
-        padding: 6px;
-      }
-      .card {
-        font-size: 0.65rem; /* スマホで収まりやすいよう文字サイズを微調整 */
-        padding: 5px;
-      }
-      .img-box {
-        width: 65px;
-        height: 65px;
-      }
-      .item-box {
-        width: 45px;
-        height: 45px;
-      }
-      .stage {
-        gap: 4px;
-      }
-      .btn-pukkuri {
-        padding: 4px 6px;
-        font-size: 10px;
-        margin: 2px 1px;
-      }
-      .num-input {
-        width: 30px;
-        padding: 2px;
-        font-size: 10px;
-      }
-      .load-box {
-        font-size: 10px;
-      }
-    }
+    .btn-battle-cool:disabled { background: #555; box-shadow: 0 5px 0 #333; opacity: 0.5; cursor: not-allowed; }
   </style>
 </head>
 <body>
 
-  <h1>コードバトる</h1>
+  <h1>コードバトる (オンライン対戦版)</h1>
+
+  <!-- オンライン接続コントロールパネル -->
+  <div class="online-panel">
+    <div id="connection-status" style="margin-bottom: 4px; color: #00ffcc; font-weight: bold;">オフライン (ローカル)</div>
+    <div id="host-controls">
+      <button class="btn-pukkuri btn-basic" onclick="createRoom()">部屋を作る (ホスト)</button>
+    </div>
+    <div id="guest-controls" style="margin-top: 4px;">
+      <input type="text" id="room-id-input" placeholder="相手の部屋ID">
+      <button class="btn-pukkuri btn-basic" onclick="joinRoom()">部屋に参加する (ゲスト)</button>
+    </div>
+    <div id="my-room-display" style="margin-top: 4px; font-size: 10px; color: #aaa;"></div>
+  </div>
 
   <div id="interactive" class="viewport">
     <video id="video-element" playsinline webkit-playsinline muted autoplay></video>
     <canvas id="overlay-canvas"></canvas>
     <div class="scan-guide"></div>
   </div>
-  <p id="scan-status" style="font-weight: bold; font-size: 0.95rem; color: #00ffcc; margin: 8px 0;">読取ボタンを押してスキャンを開始してください。</p>
+  <p id="scan-status" style="font-weight: bold; font-size: 0.85rem; color: #00ffcc; margin: 6px 0;">読取ボタンを押してスキャンを開始してください。</p>
 
-  <hr style="border-color:#444; margin: 8px 0;">
+  <hr style="border-color:#444; margin: 6px 0;">
 
   <div id="slots">
+    <!-- プレイヤー1 -->
     <div class="player-container">
-      <h3 style="margin: 5px 0; font-size: 1.0rem;">プレイヤー 1</h3>
-      
-      <!-- 読取ボタンを上に移動 -->
-      <div style="margin-bottom: 6px;">
-        <button class="btn-pukkuri btn-sm" onclick="triggerScan('p1_char')">キャラ読取</button>
-        <button id="p1-item-btn" class="btn-pukkuri btn-sm" onclick="triggerScan('p1_item')" disabled>アイテム読取</button>
+      <h3 id="p1-title" style="margin: 4px 0; font-size: 0.9rem;">プレイヤー 1 (あなた)</h3>
+      <div id="p1-action-box" style="margin-bottom: 4px;">
+        <button id="p1-item-btn" class="btn-pukkuri btn-item" onclick="triggerScan('item')" disabled>アイテム読取</button>
+        <button class="btn-pukkuri btn-char" onclick="triggerScan('char')">キャラ読取</button>
       </div>
-
       <div class="stage p1-layout">
         <div class="unit-box">
-          <div id="p1-img-box" class="img-box">
-            <span style="color:#888; font-size:10px;">キャラ未設定</span>
-          </div>
+          <div id="p1-img-box" class="img-box"><span style="color:#888; font-size:9px;">未設定</span></div>
           <div id="p1-char-stars" class="rarity-stars"></div>
         </div>
         <div class="unit-box">
-          <div id="p1-item-box" class="item-box">
-            <span style="color:#888; font-size:9px;">なし</span>
-          </div>
+          <div id="p1-item-box" class="item-box"><span style="color:#888; font-size:8px;">なし</span></div>
           <div id="p1-item-stars" class="rarity-stars"></div>
         </div>
       </div>
       <div id="p1-card" class="card">未読み込み</div>
-      
-      <div class="load-box">
-        <label>No. </label>
-        <input type="number" id="p1-num-input" class="num-input" min="1" placeholder="1">
-        <button class="btn-pukkuri btn-sm" onclick="loadByNumber('p1')">呼び出し</button>
-      </div>
     </div>
 
+    <!-- プレイヤー2 -->
     <div class="player-container">
-      <h3 style="margin: 5px 0; font-size: 1.0rem;">プレイヤー 2</h3>
-      
-      <!-- 読取ボタンを上に移動 -->
-      <div style="margin-bottom: 6px;">
-        <button class="btn-pukkuri btn-sm" onclick="triggerScan('p2_char')">キャラ読取</button>
-        <button id="p2-item-btn" class="btn-pukkuri btn-sm" onclick="triggerScan('p2_item')" disabled>アイテム読取</button>
+      <h3 id="p2-title" style="margin: 4px 0; font-size: 0.9rem;">プレイヤー 2 (相手)</h3>
+      <div id="p2-action-box" style="margin-bottom: 4px; display: none;">
+        <button class="btn-pukkuri btn-char" onclick="triggerScan('char')">キャラ読取</button>
+        <button id="p2-item-btn" class="btn-pukkuri btn-item" onclick="triggerScan('item')" disabled>アイテム読取</button>
       </div>
-
       <div class="stage p2-layout">
         <div class="unit-box">
-          <div id="p2-img-box" class="img-box">
-            <span style="color:#888; font-size:10px;">キャラ未設定</span>
-          </div>
+          <div id="p2-img-box" class="img-box"><span style="color:#888; font-size:9px;">未設定</span></div>
           <div id="p2-char-stars" class="rarity-stars"></div>
         </div>
         <div class="unit-box">
-          <div id="p2-item-box" class="item-box">
-            <span style="color:#888; font-size:9px;">なし</span>
-          </div>
+          <div id="p2-item-box" class="item-box"><span style="color:#888; font-size:8px;">なし</span></div>
           <div id="p2-item-stars" class="rarity-stars"></div>
         </div>
       </div>
       <div id="p2-card" class="card">未読み込み</div>
-
-      <div class="load-box">
-        <label>No. </label>
-        <input type="number" id="p2-num-input" class="num-input" min="1" placeholder="1">
-        <button class="btn-pukkuri btn-sm" onclick="loadByNumber('p2')">呼び出し</button>
-      </div>
     </div>
   </div>
 
@@ -506,55 +202,24 @@
     <button id="reset-btn" class="btn-reset" onclick="resetAll()">🔄 リセット</button>
   </div>
 
-  <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-top:5px;">
-    <h3 style="margin:0; font-size: 1rem;">登録済のコード一覧（登録・戦績ログ）</h3>
-    <button id="log-delete-main-btn" class="btn-pukkuri btn-danger btn-sm" onclick="handleDeleteMainBtn()">削除</button>
-  </div>
-  <div id="preset-log" class="preset-log">登録されたコードはまだありません。</div>
-
-  <!-- 対戦ログ（非表示） -->
   <div id="log" class="battle-log"></div>
 
-  <!-- 削除モード選択ウィンドウ（モーダル） -->
-  <div id="delete-modal" class="modal-overlay">
-    <div class="modal-content">
-      <h3 style="margin-top:0;">削除操作の選択</h3>
-      <p style="font-size:14px; color:#ccc;">削除方法を選択してください。</p>
-      <button class="btn-pukkuri btn-sm" onclick="startIndividualDelete()">個別削除</button>
-      <button class="btn-pukkuri btn-danger btn-sm" onclick="confirmAllDelete()">全削除</button>
-      <br><br>
-      <button class="btn-reset btn-sm" style="padding: 6px 15px; margin:0;" onclick="closeDeleteModal()">キャンセル</button>
-    </div>
-  </div>
-
   <script>
-    let scanTarget = 'p1_char';
-    let p1 = { char: null, item: null, presetId: null };
-    let p2 = { char: null, item: null, presetId: null };
+    let peer = null;
+    let conn = null;
+    let isHost = false;
+    let myRole = 'p1';
 
-    let registeredPresets = []; 
-    let isDeleteMode = false;   
+    let p1 = { char: null, item: null };
+    let p2 = { char: null, item: null };
 
+    let scanTarget = 'char';
     let codeReader = null;
-    let videoElement = null;
-    let overlayCanvas = null;
-    let overlayCtx = null;
-    let currentPoints = null;
-    let displayedPoints = null;
-    let lastDetectTime = 0;
-    let animationFrameId = null;
-    let isScanning = false;
+    let videoElement = null, overlayCanvas = null, overlayCtx = null;
+    let animationFrameId = null, isScanning = false;
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
-
-    document.addEventListener("DOMContentLoaded", () => {
-      videoElement = document.getElementById("video-element");
-      overlayCanvas = document.getElementById("overlay-canvas");
-      if (overlayCanvas) overlayCtx = overlayCanvas.getContext("2d");
-      updateUI();
-    });
-
     function initAudio() {
       if (!audioCtx) audioCtx = new AudioCtx();
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -562,73 +227,34 @@
 
     const soundEffects = {
       attack() {
-        initAudio();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+        initAudio(); const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, audioCtx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.15);
-        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.15);
       },
       damage() {
-        initAudio();
-        const bufferSize = audioCtx.sampleRate * 0.2;
-        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-        const noise = audioCtx.createBufferSource();
-        noise.buffer = buffer;
-        const gain = audioCtx.createGain();
-        gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
-        noise.connect(gain);
-        gain.connect(audioCtx.destination);
-        noise.start();
+        initAudio(); const bufferSize = audioCtx.sampleRate * 0.2; const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0); for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = audioCtx.createBufferSource(); noise.buffer = buffer; const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.5, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+        noise.connect(gain); gain.connect(audioCtx.destination); noise.start();
       },
       miss() {
-        initAudio();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+        initAudio(); const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.type = 'square'; osc.frequency.setValueAtTime(160, audioCtx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(60, audioCtx.currentTime + 0.3);
-        gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.3);
+        gain.gain.setValueAtTime(0.4, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.3);
       },
       critical() {
-        initAudio();
-        const now = audioCtx.currentTime;
-        const osc1 = audioCtx.createOscillator();
-        const osc2 = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc1.type = 'triangle';
-        osc2.type = 'square';
-        osc1.frequency.setValueAtTime(523.25, now);
-        osc1.frequency.setValueAtTime(659.25, now + 0.08);
-        osc1.frequency.setValueAtTime(783.99, now + 0.16);
-        osc1.frequency.setValueAtTime(1046.50, now + 0.24);
-        osc2.frequency.setValueAtTime(261.63, now);
-        osc2.frequency.setValueAtTime(523.25, now + 0.16);
-
-        gain.gain.setValueAtTime(0.4, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
-
-        osc1.connect(gain);
-        osc2.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc1.start(now);
-        osc2.start(now);
-        osc1.stop(now + 0.5);
-        osc2.stop(now + 0.5);
+        initAudio(); const now = audioCtx.currentTime; const osc1 = audioCtx.createOscillator(); const osc2 = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc1.type = 'triangle'; osc2.type = 'square';
+        osc1.frequency.setValueAtTime(523.25, now); osc1.frequency.setValueAtTime(659.25, now + 0.08); osc1.frequency.setValueAtTime(783.99, now + 0.16); osc1.frequency.setValueAtTime(1046.50, now + 0.24);
+        osc2.frequency.setValueAtTime(261.63, now); osc2.frequency.setValueAtTime(523.25, now + 0.16);
+        gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+        osc1.connect(gain); osc2.connect(gain); gain.connect(audioCtx.destination);
+        osc1.start(now); osc2.start(now); osc1.stop(now + 0.5); osc2.stop(now + 0.5);
       }
     };
 
@@ -637,433 +263,177 @@
 
     function hashString(str) {
       let hash = 0;
-      for (let i = 0; i < str.length; i++) {
-        hash = (hash << 5) - hash + str.charCodeAt(i);
-        hash |= 0;
-      }
+      for (let i = 0; i < str.length; i++) { hash = (hash << 5) - hash + str.charCodeAt(i); hash |= 0; }
       return Math.abs(hash);
     }
 
     function generateCharacter(code) {
       const h = hashString(code);
       const name = prefixList[h % prefixList.length] + suffixList[(h >> 3) % suffixList.length];
-
       const hp = (h % 5000) + 5000;
       const atk = ((h >> 2) % 3000) + 1500;
       const def = ((h >> 4) % 1500) + 500;
       const spd = ((h >> 6) % 2500) + 1000;
       const eva = ((h >> 8) % 15) / 100;
       const crt = ((h >> 10) % 20) / 100;
-
-      const adjustedHpForScore = hp / 2;
-      const totalScore = adjustedHpForScore + atk + def + spd;
-      
+      const totalScore = (hp / 2) + atk + def + spd;
       let rarity = 1;
       if (totalScore >= 14000) rarity = 5;
       else if (totalScore >= 12000) rarity = 4;
       else if (totalScore >= 10000) rarity = 3;
       else if (totalScore >= 8000) rarity = 2;
-
-      return {
-        code: code, name: name,
-        imageUrl: `https://robohash.org/${code}.png?set=set1&size=120x120`,
-        hp, atk, def, spd, eva, crt, rarity
-      };
+      return { code, name, imageUrl: `https://robohash.org/${code}.png?set=set1&size=120x120`, hp, atk, def, spd, eva, crt, rarity };
     }
 
-    function getRaritySvgItem(type, rarity) {
+function getRaritySvgItem(type, rarity) {
       const auraStyles = {
-        1: { bg: "#222222", stroke: "#666666" },
+        1: { bg: "#333333", stroke: "#666" },
         2: { bg: "#1b4332", stroke: "#52b788" },
         3: { bg: "#1d3557", stroke: "#00b4d8" },
         4: { bg: "#4a0e17", stroke: "#ff758f" },
         5: { bg: "#7209b7", stroke: "#f72585" }
       };
-
-      const style = auraStyles[rarity];
-      let pathContent = '';
+      const style = auraStyles[rarity] || auraStyles[1];
       
-      if (type === 'hp') {
-        pathContent = `<defs><linearGradient id='hg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#ff6b81'/><stop offset='100%' stop-color='#c0392b'/></linearGradient></defs>` +
-                      `<path d='M50 82 C25 60 10 42 10 28 A 18 18 0 0 1 38 17 C45 17 50 24 50 24 C50 24 55 17 62 17 A 18 18 0 0 1 90 28 C90 42 75 60 50 82 Z' fill='url(#hg)' stroke='#fff' stroke-width='2' stroke-linejoin='round'/>` +
-                      `<path d='M25 28 A 10 10 0 0 1 35 20' stroke='rgba(255,255,255,0.6)' stroke-width='3' stroke-linecap='round' fill='none'/>`;
-      } else if (type === 'atk') {
-        pathContent = `<defs><linearGradient id='blg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#e0e0e0'/><stop offset='100%' stop-color='#7f8c8d'/></linearGradient>` +
-                      `<linearGradient id='hld' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#f1c40f'/><stop offset='100%' stop-color='#d35400'/></linearGradient></defs>` +
-                      `<path d='M46 10 L54 10 L56 65 L50 72 L44 65 Z' fill='url(#blg)' stroke='#fff' stroke-width='1.5'/>` +
-                      `<line x1='50' y1='12' x2='50' y2='60' stroke='rgba(255,255,255,0.7)' stroke-width='1.5'/>` +
-                      `<rect x='32' y='70' width='36' height='7' rx='3' fill='url(#hld)' stroke='#fff' stroke-width='1'/>` +
-                      `<circle cx='50' cy='83' r='5' fill='url(#hld)' stroke='#fff' stroke-width='1'/>` +
-                      `<rect x='47' y='77' width='6' height='8' fill='#b58900'/>`;
-      } else if (type === 'def') {
-        pathContent = `<defs><linearGradient id='shg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#3498db'/><stop offset='100%' stop-color='#1b4f72'/></linearGradient></defs>` +
-                      `<path d='M50 10 L85 22 V50 C85 72 50 90 50 90 C50 90 15 72 15 50 V22 Z' fill='url(#shg)' stroke='#f39c12' stroke-width='3' stroke-linejoin='round'/>` +
-                      `<path d='M50 20 L75 30 V50 C75 66 50 80 50 80 C50 80 25 66 25 50 V30 Z' fill='none' stroke='#fff' stroke-width='1.5' opacity='0.7'/>` +
-                      `<circle cx='50' cy='50' r='10' fill='#f39c12' stroke='#fff' stroke-width='1.5'/>`;
-      } else if (type === 'spd') {
-        pathContent = `<defs><linearGradient id='wng' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#00ffcc'/><stop offset='100%' stop-color='#0083b0'/></linearGradient></defs>` +
-                      `<path d='M25 45 C25 45 35 25 55 20 C55 20 45 35 55 45 C65 55 80 55 80 70 C80 82 70 85 55 85 H25 C25 85 20 65 25 45 Z' fill='url(#wng)' stroke='#fff' stroke-width='2'/>` +
-                      `<path d='M25 65 H72' stroke='#fff' stroke-width='2'/>` +
-                      `<path d='M40 15 C30 10 15 15 15 25 C15 35 30 35 40 25 Z' fill='#fff' opacity='0.8'/>`;
-      } else if (type === 'eva') {
-        pathContent = `<ellipse cx='50' cy='60' rx='25' ry='12' fill='none' stroke='#e0aaff' stroke-width='6'/>` +
-                      `<ellipse cx='50' cy='60' rx='25' ry='12' fill='none' stroke='#fff' stroke-width='1' opacity='0.7'/>` +
-                      `<polygon points='50,15 62,35 50,45 38,35' fill='#9b5de5' stroke='#fff' stroke-width='1.5'/>` +
-                      `<polygon points='50,15 56,35 50,42' fill='#f15bb5'/>`;
-      } else if (type === 'crt') {
-        pathContent = `<defs><linearGradient id='crg' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='#ff007f'/><stop offset='100%' stop-color='#7209b7'/></linearGradient></defs>` +
-                      `<polygon points='50,8 78,30 90,65 50,92 10,65 22,30' fill='url(#crg)' stroke='#f72585' stroke-width='3' stroke-linejoin='round'/>` +
-                      `<polygon points='50,20 70,36 78,60 50,80 22,60 30,36' fill='none' stroke='#fff' stroke-width='1.5' opacity='0.8'/>` +
-                      `<polygon points='50,30 62,45 50,65 38,45' fill='#fff' opacity='0.9'/>`;
-      }
-
-      const svgStr = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>` +
-        `<rect width='100' height='100' rx='12' fill='${style.bg}' stroke='${style.stroke}' stroke-width='4'/>` +
-        `${pathContent}</svg>`;
-
-      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr);
+      // シンプルなアイコン用のSVGに修正
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 50 50">
+        <rect width="50" height="50" rx="8" fill="${style.bg}" stroke="${style.stroke}" stroke-width="3"/>
+        <text x="25" y="30" font-size="18" text-anchor="middle" fill="#fff">${type === 'hp' ? '❤️' : type === 'atk' ? '⚔️' : type === 'def' ? '🛡️' : type === 'spd' ? '👟' : type === 'eva' ? '🌀' : '✨'}</text>
+      </svg>`;
+      
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     }
 
     function generateItem(code) {
       const h = hashString(code);
       const types = ['hp', 'atk', 'def', 'spd', 'eva', 'crt'];
       const selectedType = types[h % types.length];
-
-      let item = {
-        code: code, type: selectedType,
-        hp: 0, atk: 0, def: 0, spd: 0, eva: 0, crt: 0,
-        desc: "", rarity: 1
-      };
-
+      let item = { code, type: selectedType, hp: 0, atk: 0, def: 0, spd: 0, eva: 0, crt: 0, name: "アイテム", desc: "", rarity: 1 };
       let statRatio = 0;
-      if (selectedType === 'hp') {
-        item.hp = (h % 2000) + 1000; item.name = "命のハート"; item.desc = `HP+${item.hp}`;
-        statRatio = (item.hp - 1000) / 2000;
-      } else if (selectedType === 'atk') {
-        item.atk = (h % 1000) + 500; item.name = "勇気の剣"; item.desc = `攻撃+${item.atk}`;
-        statRatio = (item.atk - 500) / 1000;
-      } else if (selectedType === 'def') {
-        item.def = (h % 800) + 300; item.name = "守護の盾"; item.desc = `防御+${item.def}`;
-        statRatio = (item.def - 300) / 800;
-      } else if (selectedType === 'spd') {
-        item.spd = (h % 800) + 300; item.name = "疾風の靴"; item.desc = `素早さ+${item.spd}`;
-        statRatio = (item.spd - 300) / 800;
-      } else if (selectedType === 'eva') {
-        item.eva = ((h % 15) + 5) / 100; item.name = "幻影の指輪"; item.desc = `回避+${Math.round(item.eva * 100)}%`;
-        statRatio = (item.eva * 100 - 5) / 15;
-      } else if (selectedType === 'crt') {
-        item.crt = ((h % 20) + 5) / 100; item.name = "必殺の指輪"; item.desc = `クリ+${Math.round(item.crt * 100)}%`;
-        statRatio = (item.crt * 100 - 5) / 20;
-      }
-
+      if (selectedType === 'hp') { item.hp = (h % 2000) + 1000; item.name = "命のハート"; item.desc = `HP+${item.hp}`; statRatio = (item.hp - 1000) / 2000; }
+      else if (selectedType === 'atk') { item.atk = (h % 1000) + 500; item.name = "勇気の剣"; item.desc = `攻撃+${item.atk}`; statRatio = (item.atk - 500) / 1000; }
+      else if (selectedType === 'def') { item.def = (h % 800) + 300; item.name = "守護の盾"; item.desc = `防御+${item.def}`; statRatio = (item.def - 300) / 800; }
+      else if (selectedType === 'spd') { item.spd = (h % 800) + 300; item.name = "疾風の靴"; item.desc = `素早さ+${item.spd}`; statRatio = (item.spd - 300) / 800; }
+      else if (selectedType === 'eva') { item.eva = ((h % 15) + 5) / 100; item.name = "幻影の指輪"; item.desc = `回避+${Math.round(item.eva * 100)}%`; statRatio = (item.eva * 100 - 5) / 15; }
+      else if (selectedType === 'crt') { item.crt = ((h % 20) + 5) / 100; item.name = "必殺の指輪"; item.desc = `クリ+${Math.round(item.crt * 100)}%`; statRatio = (item.crt * 100 - 5) / 20; }
       item.rarity = Math.min(5, Math.floor(statRatio * 5) + 1);
       item.imageUrl = getRaritySvgItem(selectedType, item.rarity);
-
       return item;
     }
 
-    function saveOrUpdatePreset(playerKey) {
-      const targetObj = (playerKey === 'p1') ? p1 : p2;
-      if (!targetObj.char) return;
-
-      const charCode = targetObj.char.code;
-      const itemCode = targetObj.item ? targetObj.item.code : null;
-
-      let existing = registeredPresets.find(p => 
-        p.char.code === charCode && ((!p.item && !itemCode) || (p.item && p.item.code === itemCode))
-      );
-
-      if (existing) {
-        targetObj.presetId = existing.id;
-      } else {
-        const newId = registeredPresets.length > 0 ? Math.max(...registeredPresets.map(p => p.id)) + 1 : 1;
-        const newPreset = {
-          id: newId,
-          char: targetObj.char,
-          item: targetObj.item,
-          wins: 0,
-          losses: 0
-        };
-        registeredPresets.push(newPreset);
-        targetObj.presetId = newId;
-      }
-
-      renderPresetLog();
-    }
-
-    function loadByNumber(playerKey) {
-      const inputEl = document.getElementById(`${playerKey}-num-input`);
-      const num = parseInt(inputEl.value, 10);
-      
-      if (!num) return;
-
-      const preset = registeredPresets.find(p => p.id === num);
-      if (!preset) {
-        alert(`No.${num} の登録データは見つかりませんでした。`);
-        return;
-      }
-
-      if (playerKey === 'p1') {
-        p1.char = preset.char;
-        p1.item = preset.item;
-        p1.presetId = preset.id;
-      } else {
-        p2.char = preset.char;
-        p2.item = preset.item;
-        p2.presetId = preset.id;
-      }
-
-      soundEffects.attack();
-      document.getElementById('scan-status').innerText = `No.${num} [${preset.char.name}] を呼び出しました。`;
-      updateUI();
-    }
-
-    function handleDeleteMainBtn() {
-      if (isDeleteMode) {
-        isDeleteMode = false;
-        const mainBtn = document.getElementById('log-delete-main-btn');
-        mainBtn.innerText = "削除";
-        mainBtn.classList.add('btn-danger');
-        renderPresetLog();
-      } else {
-        document.getElementById('delete-modal').style.display = 'flex';
-      }
-    }
-
-    function closeDeleteModal() {
-      document.getElementById('delete-modal').style.display = 'none';
-    }
-
-    function startIndividualDelete() {
-      closeDeleteModal();
-      isDeleteMode = true;
-      const mainBtn = document.getElementById('log-delete-main-btn');
-      mainBtn.innerText = "削除終了";
-      mainBtn.classList.remove('btn-danger');
-      renderPresetLog();
-    }
-
-    function confirmAllDelete() {
-      closeDeleteModal();
-      if (confirm("本当に削除しますか？")) {
-        registeredPresets = [];
-        p1.presetId = null;
-        p2.presetId = null;
-        isDeleteMode = false;
-        const mainBtn = document.getElementById('log-delete-main-btn');
-        mainBtn.innerText = "削除";
-        mainBtn.classList.add('btn-danger');
-        renderPresetLog();
-        updateUI();
-      }
-    }
-
-    function deletePresetItem(presetId) {
-      registeredPresets = registeredPresets.filter(p => p.id !== presetId);
-      if (p1.presetId === presetId) p1.presetId = null;
-      if (p2.presetId === presetId) p2.presetId = null;
-
-      renderPresetLog();
-      updateUI();
-    }
-
-    function renderPresetLog() {
-      const container = document.getElementById('preset-log');
-      if (registeredPresets.length === 0) {
-        container.innerText = "登録されたコードはまだありません。";
-        return;
-      }
-
-      let html = "";
-      registeredPresets.forEach(p => {
-        const itemInfo = p.item ? ` ＋ [${p.item.name}]` : " (アイテムなし)";
-        const deleteBtnHtml = isDeleteMode 
-          ? `<button class="btn-delete-item" onclick="deletePresetItem(${p.id})" title="this entry delete">✕</button>` 
-          : '';
-
-        html += `<div class="preset-item">` +
-                `<div class="preset-item-content">` +
-                `<span><b>[No.${p.id}]</b> ${p.char.name}${itemInfo}</span>` +
-                `<span style="color:#00ffcc;">戦績: ${p.wins}勝 ${p.losses}敗</span>` +
-                `</div>` +
-                deleteBtnHtml +
-                `</div>`;
+    function createRoom() {
+      isHost = true;
+      myRole = 'p1';
+      peer = new Peer();
+      peer.on('open', (id) => {
+        document.getElementById('connection-status').innerText = "ホストとして待機中...";
+        document.getElementById('my-room-display').innerText = `部屋ID: ${id}`;
+        document.getElementById('host-controls').style.display = 'none';
+        document.getElementById('guest-controls').style.display = 'none';
+        document.getElementById('p1-action-box').style.display = 'block';
+        document.getElementById('p2-title').innerText = "プレイヤー 2 (ゲスト)";
       });
-
-      container.innerHTML = html;
+      peer.on('connection', (connection) => {
+        conn = connection;
+        setupConnection();
+        document.getElementById('connection-status').innerText = "対戦相手が接続しました！";
+      });
     }
+
+    function joinRoom() {
+      isHost = false;
+      myRole = 'p2';
+      const roomId = document.getElementById('room-id-input').value.trim();
+      if (!roomId) { alert('部屋IDを入力してください'); return; }
+      
+      peer = new Peer();
+      peer.on('open', () => {
+        conn = peer.connect(roomId);
+        setupConnection();
+        document.getElementById('connection-status').innerText = "部屋に接続しました！";
+        document.getElementById('host-controls').style.display = 'none';
+        document.getElementById('guest-controls').style.display = 'none';
+        document.getElementById('p1-title').innerText = "プレイヤー 1 (相手)";
+        document.getElementById('p2-title').innerText = "プレイヤー 2 (あなた)";
+        document.getElementById('p2-action-box').style.display = 'block';
+      });
+    }
+
+    function setupConnection() {
+      conn.on('data', (data) => {
+        if (data.type === 'SYNC_DATA') {
+          if (myRole === 'p1') { p2.char = data.char; p2.item = data.item; }
+          else { p1.char = data.char; p1.item = data.item; }
+          updateUI();
+        } else if (data.type === 'START_BATTLE') {
+          executeBattleAnimation(data.seed);
+        }
+      });
+    }
+
+    function sendMyData() {
+      if (!conn || !conn.open) return;
+      const myData = (myRole === 'p1') ? p1 : p2;
+      conn.send({ type: 'SYNC_DATA', char: myData.char, item: myData.item });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      videoElement = document.getElementById("video-element");
+      overlayCanvas = document.getElementById("overlay-canvas");
+      if (overlayCanvas) overlayCtx = overlayCanvas.getContext("2d");
+      updateUI();
+    });
 
     function triggerScan(target) {
       scanTarget = target;
-      
-      const statusEl = document.getElementById('scan-status');
-      if (target === 'p1_char') {
-        statusEl.innerText = "プレイヤー１のキャラ読取して下さい";
-      } else if (target === 'p1_item') {
-        statusEl.innerText = "プレイヤー１のアイテムを読取して下さい";
-      } else if (target === 'p2_char') {
-        statusEl.innerText = "プレイヤー２のキャラ読取して下さい";
-      } else if (target === 'p2_item') {
-        statusEl.innerText = "プレイヤー２のアイテムを読取して下さい";
-      }
-
       startScanner();
     }
 
     function stopCamera() {
-      if (codeReader) {
-        try { codeReader.reset(); } catch (e) {}
-      }
-      if (animationFrameId) {
-        cancelAnimationFrame(animationFrameId);
-        animationFrameId = null;
-      }
-      clearOverlayCanvas();
+      if (codeReader) { try { codeReader.reset(); } catch (e) {} }
+      if (animationFrameId) { cancelAnimationFrame(animationFrameId); animationFrameId = null; }
       isScanning = false;
     }
 
-    function clearOverlayCanvas() {
-      currentPoints = null;
-      displayedPoints = null;
-      if (overlayCtx && overlayCanvas) {
-        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-      }
-    }
-
-    function renderARLoop() {
-      const now = Date.now();
-      const HOLD_TIME_MS = 600;
-
-      if (now - lastDetectTime > HOLD_TIME_MS) {
-        currentPoints = null;
-        displayedPoints = null;
-        if (overlayCtx && overlayCanvas) {
-          overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-        }
-      } else if (currentPoints && overlayCtx && overlayCanvas && videoElement) {
-        const vRect = videoElement.getBoundingClientRect();
-        if (overlayCanvas.width !== vRect.width || overlayCanvas.height !== vRect.height) {
-          overlayCanvas.width = vRect.width;
-          overlayCanvas.height = vRect.height;
-        }
-
-        const videoWidth = videoElement.videoWidth;
-        const videoHeight = videoElement.videoHeight;
-
-        if (videoWidth && videoHeight) {
-          const scale = Math.max(vRect.width / videoWidth, vRect.height / videoHeight);
-          const renderedWidth = videoWidth * scale;
-          const renderedHeight = videoHeight * scale;
-          const offsetX = (renderedWidth - vRect.width) / 2;
-          const offsetY = (renderedHeight - vRect.height) / 2;
-
-          const targetPoints = currentPoints.map(pt => ({
-            x: (pt.x * scale) - offsetX,
-            y: (pt.y * scale) - offsetY
-          }));
-
-          if (!displayedPoints || displayedPoints.length !== targetPoints.length) {
-            displayedPoints = targetPoints;
-          } else {
-            const lerpFactor = 0.45;
-            displayedPoints = displayedPoints.map((pt, i) => ({
-              x: pt.x + (targetPoints[i].x - pt.x) * lerpFactor,
-              y: pt.y + (targetPoints[i].y - pt.y) * lerpFactor
-            }));
-          }
-
-          overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-          overlayCtx.strokeStyle = "#00ff66";
-          overlayCtx.fillStyle = "rgba(0, 255, 102, 0.22)";
-          overlayCtx.lineWidth = 4;
-          overlayCtx.lineJoin = "round";
-
-          overlayCtx.beginPath();
-          
-          const xs = displayedPoints.map(p => p.x);
-          const ys = displayedPoints.map(p => p.y);
-          const minX = Math.min(...xs);
-          const maxX = Math.max(...xs);
-          const minY = Math.min(...ys);
-          const maxY = Math.max(...ys);
-
-          const margin = (displayedPoints.length === 2) ? 18 : 12;
-
-          const rectX = minX - margin;
-          const rectY = minY - margin;
-          const rectW = (maxX - minX) + (margin * 2);
-          const rectH = (maxY - minY) + (margin * 2);
-
-          overlayCtx.rect(rectX, rectY, rectW, rectH);
-          overlayCtx.stroke();
-          overlayCtx.fill();
-        }
-      }
-
-      animationFrameId = requestAnimationFrame(renderARLoop);
-    }
-
-    function drawARBoundingBox(resultPoints) {
-      if (resultPoints && resultPoints.length > 0) {
-        currentPoints = resultPoints;
-        lastDetectTime = Date.now();
-      }
-    }
-
     async function startScanner() {
-      initAudio();
-      stopCamera();
-
+      initAudio(); stopCamera();
       codeReader = new ZXing.BrowserMultiFormatReader();
-      renderARLoop();
       isScanning = true;
-
       try {
-        await codeReader.decodeFromVideoDevice(undefined, 'video-element', (result, err) => {
+        await codeReader.decodeFromVideoDevice(undefined, 'video-element', (result) => {
           if (result && isScanning) {
-            const points = result.getResultPoints();
-            drawARBoundingBox(points);
-
             const code = result.getText();
             stopCamera();
-
             soundEffects.attack();
-            document.getElementById('scan-status').innerText = "読み取り成功: " + code;
 
-            if (scanTarget === 'p1_char') {
-              p1.char = generateCharacter(code);
-              p1.presetId = null; 
-            }
-            if (scanTarget === 'p1_item') {
-              p1.item = generateItem(code);
-              p1.presetId = null;
-            }
-            if (scanTarget === 'p2_char') {
-              p2.char = generateCharacter(code);
-              p2.presetId = null;
-            }
-            if (scanTarget === 'p2_item') {
-              p2.item = generateItem(code);
-              p2.presetId = null;
+            // 修正：自分のロール（p1 または p2）に応じて確実に格納する
+            let activePlayer = (myRole === 'p1') ? p1 : p2;
+
+            if (scanTarget === 'char') {
+              activePlayer.char = generateCharacter(code);
+            } else {
+              activePlayer.item = generateItem(code);
             }
 
             updateUI();
+            sendMyData();
           }
         });
-      } catch (err) {
-        console.error(err);
-        document.getElementById('scan-status').innerText = "カメラエラー: " + err;
-      }
+      } catch (err) { console.error(err); }
     }
 
     function updateUI() {
       renderCard('p1', p1);
       renderCard('p2', p2);
-      
-      document.getElementById('p1-item-btn').disabled = !p1.char;
-      document.getElementById('p2-item-btn').disabled = !p2.char;
 
-      document.getElementById('battle-btn').disabled = !(p1.char && p2.char);
+      // ボタンの活性・非活性を制御
+      if (myRole === 'p1') {
+        document.getElementById('p1-item-btn').disabled = !p1.char;
+        document.getElementById('battle-btn').disabled = !(p1.char && p2.char && isHost);
+      } else {
+        document.getElementById('p2-item-btn').disabled = !p2.char;
+        document.getElementById('battle-btn').disabled = true;
+      }
     }
 
     function renderCard(playerKey, player) {
@@ -1075,247 +445,140 @@
 
       if (!player.char) {
         cardEl.innerHTML = "未読み込み";
-        imgBoxEl.innerHTML = `<span style="color:#888; font-size:10px;">キャラ未設定</span>`;
+        imgBoxEl.innerHTML = `<span style="color:#888; font-size:9px;">未設定</span>`;
         charStarsEl.innerHTML = "";
-        itemBoxEl.innerHTML = `<span style="color:#888; font-size:9px;">なし</span>`;
+        itemBoxEl.innerHTML = `<span style="color:#888; font-size:8px;">なし</span>`;
         itemStarsEl.innerHTML = "";
         return;
       }
-      
-      const c = player.char;
-      const i = player.item;
+      const c = player.char; const i = player.item;
       const totalHp = c.hp + (i ? i.hp : 0);
-      
-      // 1. 名前の上に単独で [No.～] を表示するためのHTMLパーツ
-      const noTag = player.presetId ? `<div class="card-line" style="color:#00ffcc; font-weight:bold;">[No.${player.presetId}]</div>` : '';
+      const totalAtk = c.atk + (i ? i.atk : 0);
+      const totalDef = c.def + (i ? i.def : 0);
+      const totalSpd = c.spd + (i ? i.spd : 0);
+      const totalEva = Math.round((c.eva + (i ? i.eva : 0)) * 100);
+      const totalCrt = Math.round((c.crt + (i ? i.crt : 0)) * 100);
 
-      imgBoxEl.className = "img-box";
-      imgBoxEl.innerHTML = `<img src="${c.imageUrl}" class="char-img" alt="${c.name}">`;
+      imgBoxEl.innerHTML = `<img src="${c.imageUrl}" class="char-img">`;
       charStarsEl.innerText = "★".repeat(c.rarity);
-
+      
       if (i) {
-        itemBoxEl.innerHTML = `<img src="${i.imageUrl}" class="item-img" title="${i.name} (${i.desc})">`;
+        itemBoxEl.innerHTML = `<img src="${i.imageUrl}" class="item-img" title="${i.name}">`;
         itemStarsEl.innerText = "★".repeat(i.rarity);
       } else {
-        itemBoxEl.innerHTML = `<span style="color:#888; font-size:9px;">なし</span>`;
+        itemBoxEl.innerHTML = `<span style="color:#888; font-size:8px;">なし</span>`;
         itemStarsEl.innerText = "";
       }
 
-      // 2. ステータス部分をすべて縦に改行して1つずつ表示、および装備の下に「装備コード：～」を追加
-      let html = noTag +
-                 `<div class="card-line"><b>名前: ${c.name}</b></div>` +
-                 `<div class="card-line"><small style="color:#aaa;">コード: ${c.code}</small></div>` +
-                 `<div class="card-line">HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span> ${i && i.hp ? '(+'+i.hp+')' : ''}</div>` +
-                 `<div class="card-line">攻撃力: ${c.atk} ${i && i.atk ? '(+'+i.atk+')' : ''}</div>` +
-                 `<div class="card-line">防御力: ${c.def} ${i && i.def ? '(+'+i.def+')' : ''}</div>` +
-                 `<div class="card-line">素早さ: ${c.spd} ${i && i.spd ? '(+'+i.spd+')' : ''}</div>`;
-      
-      if (i) {
-        html += `<div class="card-line" style="margin-top:2px;"><small style="color:#4cc9f0;">装備: ${i.name} [${i.desc}]</small></div>` +
-                `<div class="card-line"><small style="color:#4cc9f0;">装備コード: ${i.code}</small></div>`;
-      }
-      cardEl.innerHTML = html;
+      // 各ステータスの増加分を算出・表示
+      const hpPlus = i && i.hp > 0 ? `<span class="plus-stat">+${i.hp}</span>` : '';
+      const atkPlus = i && i.atk > 0 ? `<span class="plus-stat">+${i.atk}</span>` : '';
+      const defPlus = i && i.def > 0 ? `<span class="plus-stat">+${i.def}</span>` : '';
+      const spdPlus = i && i.spd > 0 ? `<span class="plus-stat">+${i.spd}</span>` : '';
+      const evaPlus = i && i.eva > 0 ? `<span class="plus-stat">+${Math.round(i.eva * 100)}%</span>` : '';
+      const crtPlus = i && i.crt > 0 ? `<span class="plus-stat">+${Math.round(i.crt * 100)}%</span>` : '';
+
+      cardEl.innerHTML = 
+        `<div class="card-line"><b>名前: ${c.name}</b></div>` +
+        `<div class="card-line" style="color:#aaa; font-size:10px;">コード：${c.code}</div>` +
+        `<div class="card-line">HP: <span id="${playerKey}-hp-val" class="hp-normal">${totalHp}</span>${hpPlus}</div>` +
+        `<div class="card-line">攻撃: ${totalAtk}${atkPlus}</div>` +
+        `<div class="card-line">防御: ${totalDef}${defPlus}</div>` +
+        `<div class="card-line">素早さ: ${totalSpd}${spdPlus}</div>` +
+        `<div class="card-line">回避: ${totalEva}%${evaPlus}</div>` +
+        `<div class="card-line">クリティカル: ${totalCrt}%${crtPlus}</div>` +
+        (i ? `<div class="card-line" style="color:#a78bfa; margin-top:4px;">装備: ${i.name} [${i.desc}]</div>` +
+             `<div class="card-line" style="color:#aaa; font-size:10px;">装備コード：${i.code}</div>` : '');
     }
 
     function resetAll() {
       stopCamera();
-      p1 = { char: null, item: null, presetId: null };
-      p2 = { char: null, item: null, presetId: null };
-      
-      document.querySelectorAll('.img-box').forEach(el => {
-        el.className = 'img-box';
-      });
-      document.querySelectorAll('.result-overlay').forEach(el => el.remove());
-      
-      document.getElementById('log').innerHTML = "";
-      document.getElementById('scan-status').innerText = "読取ボタンを押してスキャンを開始してください。";
-      
+      p1 = { char: null, item: null };
+      p2 = { char: null, item: null };
       updateUI();
+    }
+
+    function startBattle() {
+      if (!isHost) return;
+      const seed = Math.random();
+      conn.send({ type: 'START_BATTLE', seed: seed });
+      executeBattleAnimation(seed);
     }
 
     function getFinalStats(player) {
       const c = player.char;
       const i = player.item || { hp:0, atk:0, def:0, spd:0, eva:0, crt:0 };
       const maxHp = c.hp + i.hp;
-      return {
-        name: c.name, hp: maxHp, maxHp: maxHp,
-        atk: c.atk + i.atk, def: c.def + i.def, spd: c.spd + i.spd,
-        eva: c.eva + i.eva, crt: c.crt + i.crt
-      };
+      return { name: c.name, hp: maxHp, maxHp: maxHp, atk: c.atk + i.atk, def: c.def + i.def, spd: c.spd + i.spd, eva: c.eva + i.eva, crt: c.crt + i.crt };
     }
 
     function performAttackAnimation(attackerKey, defenderKey, text, isMiss = false, isCrit = false) {
       const attackerBox = document.getElementById(`${attackerKey}-img-box`);
       const defenderBox = document.getElementById(`${defenderKey}-img-box`);
-
       soundEffects.attack();
-
       const attackClass = (attackerKey === 'p1') ? 'attack-right' : 'attack-left';
-      attackerBox.classList.remove('attack-right', 'attack-left');
-      void attackerBox.offsetWidth;
       attackerBox.classList.add(attackClass);
-
       setTimeout(() => attackerBox.classList.remove(attackClass), 400);
 
       setTimeout(() => {
-        defenderBox.classList.remove('shake');
-        void defenderBox.offsetWidth;
         defenderBox.classList.add('shake');
-
-        if (isMiss) {
-          soundEffects.miss();
-        } else if (isCrit) {
-          soundEffects.critical();
-        } else {
-          soundEffects.damage();
-        }
-
+        if (isMiss) soundEffects.miss(); else if (isCrit) soundEffects.critical(); else soundEffects.damage();
         setTimeout(() => defenderBox.classList.remove('shake'), 400);
 
         const popDiv = document.createElement('div');
-        let extraClass = isMiss ? 'miss' : (isCrit ? 'crit' : '');
-        popDiv.className = `damage-pop ${extraClass}`;
+        popDiv.className = `damage-pop ${isMiss ? 'miss' : (isCrit ? 'crit' : '')}`;
         popDiv.innerText = text;
         defenderBox.appendChild(popDiv);
-
         setTimeout(() => popDiv.remove(), 800);
       }, 200);
     }
 
     function updateHpDisplay(targetKey, currentHp, maxHp) {
       const hpEl = document.getElementById(`${targetKey}-hp-val`);
-      const imgBox = document.getElementById(`${targetKey}-img-box`);
-      if(hpEl) hpEl.innerText = currentHp;
-
-      const ratio = currentHp / maxHp;
-      if(hpEl) {
-        hpEl.className = "";
-        if (currentHp <= 0) hpEl.classList.add('hp-dead');
-        else if (ratio <= 0.3) hpEl.classList.add('hp-warning');
-        else hpEl.classList.add('hp-normal');
-      }
-
-      imgBox.classList.remove('hp-warning-border', 'hp-danger-border');
-      if (ratio <= 0.25) imgBox.classList.add('hp-danger-border');
-      else if (ratio <= 0.5) imgBox.classList.add('hp-warning-border');
+      if (hpEl) hpEl.innerText = currentHp;
     }
 
     function setGameResult(winnerKey, loserKey) {
-      if (winnerKey) {
-        const winBox = document.getElementById(`${winnerKey}-img-box`);
-        winBox.classList.add('win-border');
-        const winText = document.createElement('div');
-        winText.className = 'result-overlay win';
-        winText.innerText = 'WIN';
-        winBox.appendChild(winText);
-      }
-      if (loserKey) {
-        const loseBox = document.getElementById(`${loserKey}-img-box`);
-        loseBox.classList.add('lose-border');
-        const loseText = document.createElement('div');
-        loseText.className = 'result-overlay lose';
-        loseText.innerText = 'LOSE';
-        loseBox.appendChild(loseText);
-      }
+      const winBox = document.getElementById(`${winnerKey}-img-box`);
+      winBox.classList.add('win-border');
+      const winText = document.createElement('div'); winText.className = 'result-overlay win'; winText.innerText = 'WIN'; winBox.appendChild(winText);
+
+      const loseBox = document.getElementById(`${loserKey}-img-box`);
+      loseBox.classList.add('lose-border');
+      const loseText = document.createElement('div'); loseText.className = 'result-overlay lose'; loseText.innerText = 'LOSE'; loseBox.appendChild(loseText);
     }
 
-    function recordWinLoss(winnerKey) {
-      if (winnerKey === 'p1') {
-        if (p1.presetId) {
-          let preset1 = registeredPresets.find(p => p.id === p1.presetId);
-          if (preset1) preset1.wins++;
-        }
-        if (p2.presetId) {
-          let preset2 = registeredPresets.find(p => p.id === p2.presetId);
-          if (preset2) preset2.losses++;
-        }
-      } else if (winnerKey === 'p2') {
-        if (p2.presetId) {
-          let preset2 = registeredPresets.find(p => p.id === p2.presetId);
-          if (preset2) preset2.wins++;
-        }
-        if (p1.presetId) {
-          let preset1 = registeredPresets.find(p => p.id === p1.presetId);
-          if (preset1) preset1.losses++;
-        }
-      }
-      renderPresetLog();
-    }
-
-    function startBattle() {
-      initAudio();
-
-      saveOrUpdatePreset('p1');
-      saveOrUpdatePreset('p2');
-      updateUI();
-      
+    function executeBattleAnimation(seed) {
       document.getElementById('battle-btn').disabled = true;
-      document.getElementById('scan-status').innerText = "対戦中！！";
-
-      document.querySelectorAll('.img-box').forEach(el => {
-        el.classList.remove('hp-warning-border', 'hp-danger-border', 'win-border', 'lose-border');
-      });
-      document.querySelectorAll('.result-overlay').forEach(el => el.remove());
-
-      const log = document.getElementById('log');
-      log.innerHTML = "--- バトル開始 ---<br>";
-
       let f1 = getFinalStats(p1);
       let f2 = getFinalStats(p2);
 
       let turn = (f1.spd >= f2.spd) ? 1 : 2;
-      if (f1.spd === f2.spd && Math.random() < 0.5) turn = 2;
-
       let turnCount = 1;
 
       const timer = setInterval(() => {
         if (f1.hp <= 0 || f2.hp <= 0 || turnCount > 25) {
           clearInterval(timer);
-          
-          if (f1.hp > f2.hp) {
-            log.innerHTML += `<br><b>${f1.name} (P1) の勝利！</b>`;
-            setGameResult('p1', 'p2');
-            document.getElementById('scan-status').innerText = `${f1.name} (P1) の勝利！`;
-            recordWinLoss('p1');
-          } else if (f2.hp > f1.hp) {
-            log.innerHTML += `<br><b>${f2.name} (P2) の勝利！</b>`;
-            setGameResult('p2', 'p1');
-            document.getElementById('scan-status').innerText = `${f2.name} (P2) の勝利！`;
-            recordWinLoss('p2');
-          } else {
-            log.innerHTML += "<br><b>引き分け！</b>";
-            document.getElementById('scan-status').innerText = "引き分け！";
-          }
-
-          document.getElementById('battle-btn').disabled = false;
+          if (f1.hp > f2.hp) { setGameResult('p1', 'p2'); }
+          else if (f2.hp > f1.hp) { setGameResult('p2', 'p1'); }
           return;
         }
 
-        let attacker = (turn === 1) ? f1 : f2;
-        let defender = (turn === 1) ? f2 : f1;
         let attackerKey = (turn === 1) ? "p1" : "p2";
         let defenderKey = (turn === 1) ? "p2" : "p1";
-
-        log.innerHTML += `[Turn ${turnCount}] ${attacker.name} の攻撃！<br>`;
+        let attacker = (turn === 1) ? f1 : f2;
+        let defender = (turn === 1) ? f2 : f1;
 
         if (Math.random() < defender.eva) {
-          log.innerHTML += `-> ${defender.name} は回避した！<br>`;
           performAttackAnimation(attackerKey, defenderKey, "MISS!", true, false);
         } else {
           let isCrit = Math.random() < attacker.crt;
           let damage = Math.max(100, attacker.atk - defender.def);
-          if (isCrit) {
-            damage = Math.floor(damage * 1.5);
-            log.innerHTML += `-> <b>会心の一撃！</b> `;
-          }
+          if (isCrit) damage = Math.floor(damage * 1.5);
           
           defender.hp = Math.max(0, defender.hp - damage);
           updateHpDisplay(defenderKey, defender.hp, defender.maxHp);
-          
-          log.innerHTML += `-> ${defender.name} に ${damage} のダメージ (残HP: ${defender.hp})<br>`;
-
-          const popText = isCrit ? `CRITICAL! ${damage}` : `-${damage}`;
-          performAttackAnimation(attackerKey, defenderKey, popText, false, isCrit);
+          performAttackAnimation(attackerKey, defenderKey, isCrit ? `CRITICAL! ${damage}` : `-${damage}`, false, isCrit);
         }
 
         turn = (turn === 1) ? 2 : 1;
