@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="apple-touch-icon" href="./icon.png">
   <link rel="icon" type="image/png" href="./icon.png">
-  <title>コードバトる - オンライン対戦版</title>
+  <title>コードバトる</title>
   <!-- ZXing ライブラリ -->
   <script src="https://unpkg.com/@zxing/library@latest"></script>
   <!-- PeerJS ライブラリ (P2P通信用) -->
@@ -95,6 +95,7 @@
     }
     .damage-pop.miss { color: #3399ff; }
     .damage-pop.crit { color: #ffcc00; font-size: 22px; }
+    .damage-pop.magic { color: #d946ef; font-size: 22px; text-shadow: 0 0 8px #e879f9, 2px 2px 0 #000; }
     @keyframes pop-anim {
       0% { opacity: 0; transform: translate(-50%, 10px) scale(0.5); }
       30% { opacity: 1; transform: translate(-50%, -20px) scale(1.3); }
@@ -120,6 +121,7 @@
 
     .btn-basic { background: linear-gradient(to bottom, #4cafff 0%, #0072ce 100%); box-shadow: 0 3px 0 #004b8d; }
     .btn-save { background: linear-gradient(to bottom, #f59e0b 0%, #d97706 100%); box-shadow: 0 3px 0 #b45309; }
+    .btn-delete-preset { background: linear-gradient(to bottom, #ef4444 0%, #b91c1c 100%); box-shadow: 0 3px 0 #991b1b; padding: 3px 8px; font-size: 10px; }
 
     .btn-reset {
       display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: bold; color: #fff;
@@ -133,8 +135,8 @@
     }
     .btn-battle-cool:disabled { background: #555 !important; border-color: #888 !important; box-shadow: 0 5px 0 #333 !important; opacity: 0.5 !important; cursor: not-allowed !important; }
 
-    .preset-panel { background: #222; padding: 6px; border-radius: 8px; margin: 6px auto; max-width: 400px; font-size: 0.8rem; border: 1px solid #444; }
-    select { background: #333; color: #fff; border: 1px solid #555; padding: 3px; border-radius: 4px; font-size: 0.8rem; }
+    .preset-panel { background: #222; padding: 6px; border-radius: 8px; margin: 6px auto; max-width: 420px; font-size: 0.8rem; border: 1px solid #444; }
+    select { background: #333; color: #fff; border: 1px solid #555; padding: 3px; border-radius: 4px; font-size: 0.8rem; max-width: 180px; }
   </style>
 </head>
 <body>
@@ -154,7 +156,6 @@
     </div>
     
     <div id="guest-controls" style="margin-top: 4px; display: none;">
-      <!-- 最初から codebattle_ が入った状態に修正 -->
       <input type="text" id="room-id-input" value="codebattle_">
       <button class="btn-pukkuri btn-basic" onclick="joinRoomByInput()">参加</button>
       <button class="btn-pukkuri btn-basic" onclick="pasteRoomId()" title="クリップボードから貼り付け">📋</button>
@@ -162,13 +163,14 @@
     <div id="my-room-display" style="margin-top: 4px; font-size: 10px; color: #aaa; cursor: pointer;" onclick="copyMyRoomId()" title="クリックしてコピー"></div>
   </div>
 
-  <!-- プリセット（保存済み編成・戦績つき）パネル -->
+  <!-- プリセット（保存済み編成・削除機能つき）パネル -->
   <div class="preset-panel">
     <span>💾 編成お気に入り:</span>
     <select id="preset-select" onchange="loadPreset(this.value)">
       <option value="">-- 保存した編成を選ぶ --</option>
     </select>
     <button class="btn-pukkuri btn-save" onclick="saveCurrentPreset()">今の編成を保存</button>
+    <button class="btn-pukkuri btn-delete-preset" onclick="deleteSelectedPreset()">選択中を削除</button>
   </div>
 
   <div id="interactive" class="viewport">
@@ -284,6 +286,15 @@
         gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
         osc1.connect(gain); osc2.connect(gain); gain.connect(audioCtx.destination);
         osc1.start(now); osc2.start(now); osc1.stop(now + 0.5); osc2.stop(now + 0.5);
+      },
+      magic() {
+        initAudio(); const now = audioCtx.currentTime; const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(1320, now + 0.4);
+        gain.gain.setValueAtTime(0.4, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.6);
       }
     };
 
@@ -299,18 +310,23 @@
     function generateCharacter(code) {
       const h = hashString(code);
       const name = prefixList[h % prefixList.length] + suffixList[(h >> 3) % suffixList.length];
-      const hp = (h % 5000) + 5000;
-      const atk = ((h >> 2) % 3000) + 1500;
-      const def = ((h >> 4) % 1500) + 500;
-      const spd = ((h >> 6) % 2500) + 1000;
+      
+      // ステータス総数が 8,000 ～ 50,000 になるように調整
+      const hp = (h % 20000) + 15000;
+      const atk = ((h >> 2) % 12000) + 5000;
+      const def = ((h >> 4) % 8000) + 2000;
+      const spd = ((h >> 6) % 8000) + 2000;
       const eva = ((h >> 8) % 15) / 100;
       const crt = ((h >> 10) % 20) / 100;
-      const totalScore = (hp / 2) + atk + def + spd;
+      
+      const totalScore = hp + atk + def + spd; // 8,000〜50,000の範囲に対応
       let rarity = 1;
-      if (totalScore >= 14000) rarity = 5;
-      else if (totalScore >= 12000) rarity = 4;
-      else if (totalScore >= 10000) rarity = 3;
-      else if (totalScore >= 8000) rarity = 2;
+      if (totalScore >= 42000) rarity = 5;
+      else if (totalScore >= 33000) rarity = 4;
+      else if (totalScore >= 23000) rarity = 3;
+      else if (totalScore >= 15000) rarity = 2;
+      else rarity = 1;
+
       return { code, name, imageUrl: `https://robohash.org/${code}.png?set=set1&size=120x120`, hp, atk, def, spd, eva, crt, rarity };
     }
 
@@ -325,23 +341,33 @@
       const style = auraStyles[rarity] || auraStyles[1];
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 50 50">
         <rect width="50" height="50" rx="8" fill="${style.bg}" stroke="${style.stroke}" stroke-width="3"/>
-        <text x="25" y="30" font-size="18" text-anchor="middle" fill="#fff">${type === 'hp' ? '❤️' : type === 'atk' ? '⚔️' : type === 'def' ? '🛡️' : type === 'spd' ? '👟' : type === 'eva' ? '🌀' : '✨'}</text>
+        <text x="25" y="30" font-size="18" text-anchor="middle" fill="#fff">${type === 'hp' ? '❤️' : type === 'atk' ? '⚔️' : type === 'def' ? '🛡️' : type === 'spd' ? '👟' : type === 'eva' ? '🌀' : type === 'magic' ? '🪄' : '✨'}</text>
       </svg>`;
       return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     }
 
     function generateItem(code) {
       const h = hashString(code);
-      const types = ['hp', 'atk', 'def', 'spd', 'eva', 'crt'];
+      // 新規追加の「magic（魔法の杖）」を含めた7種から抽選
+      const types = ['hp', 'atk', 'def', 'spd', 'eva', 'crt', 'magic'];
       const selectedType = types[h % types.length];
-      let item = { code, type: selectedType, hp: 0, atk: 0, def: 0, spd: 0, eva: 0, crt: 0, name: "アイテム", desc: "", rarity: 1 };
+      let item = { code, type: selectedType, hp: 0, atk: 0, def: 0, spd: 0, eva: 0, crt: 0, magicRate: 0, name: "アイテム", desc: "", rarity: 1 };
       let statRatio = 0;
-      if (selectedType === 'hp') { item.hp = (h % 2000) + 1000; item.name = "命のハート"; item.desc = `HP+${item.hp}`; statRatio = (item.hp - 1000) / 2000; }
-      else if (selectedType === 'atk') { item.atk = (h % 1000) + 500; item.name = "勇気の剣"; item.desc = `攻撃力+${item.atk}`; statRatio = (item.atk - 500) / 1000; }
-      else if (selectedType === 'def') { item.def = (h % 800) + 300; item.name = "守護の盾"; item.desc = `防御力+${item.def}`; statRatio = (item.def - 300) / 800; }
-      else if (selectedType === 'spd') { item.spd = (h % 800) + 300; item.name = "疾風の靴"; item.desc = `素早さ+${item.spd}`; statRatio = (item.spd - 300) / 800; }
+
+      if (selectedType === 'hp') { item.hp = (h % 5000) + 2000; item.name = "命のハート"; item.desc = `HP+${item.hp}`; statRatio = (item.hp - 2000) / 5000; }
+      else if (selectedType === 'atk') { item.atk = (h % 3000) + 1000; item.name = "勇気の剣"; item.desc = `攻撃力+${item.atk}`; statRatio = (item.atk - 1000) / 3000; }
+      else if (selectedType === 'def') { item.def = (h % 2000) + 800; item.name = "守護の盾"; item.desc = `防御力+${item.def}`; statRatio = (item.def - 800) / 2000; }
+      else if (selectedType === 'spd') { item.spd = (h % 2000) + 800; item.name = "疾風の靴"; item.desc = `素早さ+${item.spd}`; statRatio = (item.spd - 800) / 2000; }
       else if (selectedType === 'eva') { item.eva = ((h % 15) + 5) / 100; item.name = "幻影の指輪"; item.desc = `回避率+${Math.round(item.eva * 100)}%`; statRatio = (item.eva * 100 - 5) / 15; }
       else if (selectedType === 'crt') { item.crt = ((h % 20) + 5) / 100; item.name = "必殺の指輪"; item.desc = `クリ+${Math.round(item.crt * 100)}%`; statRatio = (item.crt * 100 - 5) / 20; }
+      else if (selectedType === 'magic') {
+        // 魔法の杖：発生確率 0%〜20% くらい (5%〜20%の範囲)
+        item.magicRate = ((h % 16) + 5) / 100; 
+        item.name = "魔法の杖";
+        item.desc = `魔法発動率${Math.round(item.magicRate * 100)}% (防無視1.25倍)`;
+        statRatio = (item.magicRate * 100 - 5) / 15;
+      }
+
       item.rarity = Math.min(5, Math.floor(statRatio * 5) + 1);
       item.imageUrl = getRaritySvgItem(selectedType, item.rarity);
       return item;
@@ -643,7 +669,7 @@
         `<div class="card-line">素早さ: ${totalSpd}${spdPlus}</div>` +
         `<div class="card-line">回避率: ${totalEva}%${evaPlus}</div>` +
         `<div class="card-line">クリティカル: ${totalCrt}%${crtPlus}</div>` +
-        (i ? `<div class="card-line" style="color:#a78bfa; margin-top:4px;">装備: ${i.name} [${i.desc}]</div>` +
+        (i ? `<div class="card-line" style="color:#d946ef; margin-top:4px;">装備: ${i.name} [${i.desc}]</div>` +
              `<div class="card-line" style="color:#aaa; font-size:10px;">装備コード：${i.code}</div>` : '');
     }
 
@@ -688,7 +714,7 @@
         opt.value = index;
         const wins = p.wins || 0;
         const losses = p.losses || 0;
-        opt.innerText = `${p.name} (戦績: ${wins}勝 ${losses}敗)`;
+        opt.innerText = `${p.name} (${wins}勝${losses}敗)`;
         if (activePresetIndex === index) opt.selected = true;
         selectEl.appendChild(opt);
       });
@@ -706,6 +732,25 @@
         activePlayer.item = targetPreset.item;
         updateUI();
         sendMyData();
+      }
+    }
+
+    // 個別にプリセットを削除する機能
+    function deleteSelectedPreset() {
+      if (activePresetIndex === null || isNaN(activePresetIndex)) {
+        alert('削除する編成が選択されていません。プルダウンから選択してください。');
+        return;
+      }
+      let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
+      if (presets[activePresetIndex]) {
+        const targetName = presets[activePresetIndex].name;
+        if (confirm(`「${targetName}」の保存データを削除しますか？`)) {
+          presets.splice(activePresetIndex, 1);
+          localStorage.setItem('code_battle_presets', JSON.stringify(presets));
+          activePresetIndex = null;
+          loadPresetList();
+          alert('削除しました。');
+        }
       }
     }
 
@@ -739,26 +784,46 @@
 
     function getFinalStats(player) {
       const c = player.char;
-      const i = player.item || { hp:0, atk:0, def:0, spd:0, eva:0, crt:0 };
+      const i = player.item || { hp:0, atk:0, def:0, spd:0, eva:0, crt:0, magicRate:0 };
       const maxHp = c.hp + i.hp;
-      return { name: c.name, hp: maxHp, maxHp: maxHp, atk: c.atk + i.atk, def: c.def + i.def, spd: c.spd + i.spd, eva: c.eva + i.eva, crt: c.crt + i.crt };
+      return { 
+        name: c.name, 
+        hp: maxHp, 
+        maxHp: maxHp, 
+        atk: c.atk + i.atk, 
+        def: c.def + i.def, 
+        spd: c.spd + i.spd, 
+        eva: c.eva + i.eva, 
+        crt: c.crt + i.crt,
+        magicRate: i.magicRate || 0
+      };
     }
 
-    function performAttackAnimation(attackerKey, defenderKey, text, isMiss = false, isCrit = false) {
+    function performAttackAnimation(attackerKey, defenderKey, text, isMiss = false, isCrit = false, isMagic = false) {
       const attackerBox = document.getElementById(`${attackerKey}-img-box`);
       const defenderBox = document.getElementById(`${defenderKey}-img-box`);
-      soundEffects.attack();
+      
+      if (isMagic) {
+        soundEffects.magic();
+      } else {
+        soundEffects.attack();
+      }
+
       const attackClass = (attackerKey === 'p1') ? 'attack-right' : 'attack-left';
       attackerBox.classList.add(attackClass);
       setTimeout(() => attackerBox.classList.remove(attackClass), 400);
 
       setTimeout(() => {
         defenderBox.classList.add('shake');
-        if (isMiss) soundEffects.miss(); else if (isCrit) soundEffects.critical(); else soundEffects.damage();
+        if (isMiss) soundEffects.miss(); 
+        else if (isMagic) {} // 魔法音は発動済み
+        else if (isCrit) soundEffects.critical(); 
+        else soundEffects.damage();
+
         setTimeout(() => defenderBox.classList.remove('shake'), 400);
 
         const popDiv = document.createElement('div');
-        popDiv.className = `damage-pop ${isMiss ? 'miss' : (isCrit ? 'crit' : '')}`;
+        popDiv.className = `damage-pop ${isMiss ? 'miss' : (isMagic ? 'magic' : (isCrit ? 'crit' : ''))}`;
         popDiv.innerText = text;
         defenderBox.appendChild(popDiv);
         setTimeout(() => popDiv.remove(), 800);
@@ -786,7 +851,6 @@
     function executeBattleAnimation(seed) {
       document.getElementById('battle-btn').disabled = true;
 
-      // 前回の勝敗枠やオーバーレイを完全にクリアして初期化
       document.querySelectorAll('.result-overlay').forEach(el => el.remove());
       document.querySelectorAll('.img-box').forEach(el => {
         el.className = "img-box";
@@ -801,7 +865,6 @@
       battleState.p2CurrentHp = f2.hp;
       battleState.p2MaxHp = f2.maxHp;
 
-      // HP変更を反映するために一度UIを更新
       updateUI();
 
       let turn = (f1.spd >= f2.spd) ? 1 : 2;
@@ -823,23 +886,41 @@
 
         currentSeed += 0.123;
         let randEva = seededRandom(currentSeed);
+        currentSeed += 0.234;
+        let randMagic = seededRandom(currentSeed);
         currentSeed += 0.456;
         let randCrit = seededRandom(currentSeed);
 
         if (randEva < defender.eva) {
-          performAttackAnimation(attackerKey, defenderKey, "MISS!", true, false);
+          performAttackAnimation(attackerKey, defenderKey, "MISS!", true, false, false);
         } else {
-          let isCrit = randCrit < attacker.crt;
-          let damage = Math.max(100, attacker.atk - defender.def);
-          if (isCrit) damage = Math.floor(damage * 1.5);
-          
+          let damage = 0;
+          let isMagic = false;
+          let isCrit = false;
+
+          // 魔法の杖の発動判定
+          if (attacker.magicRate > 0 && randMagic < attacker.magicRate) {
+            isMagic = true;
+            // 防御力を無視して自分の攻撃力 × 1.25 倍のダメージ
+            damage = Math.floor(attacker.atk * 1.25);
+          } else {
+            isCrit = randCrit < attacker.crt;
+            damage = Math.max(100, attacker.atk - defender.def);
+            if (isCrit) damage = Math.floor(damage * 1.5);
+          }
+
           defender.hp = Math.max(0, defender.hp - damage);
           
           if (defenderKey === 'p1') battleState.p1CurrentHp = defender.hp;
           else battleState.p2CurrentHp = defender.hp;
 
           updateUI();
-          performAttackAnimation(attackerKey, defenderKey, isCrit ? `CRITICAL! ${damage}` : `-${damage}`, false, isCrit);
+
+          let popText = `-${damage}`;
+          if (isMagic) popText = `🪄 魔法! -${damage}`;
+          else if (isCrit) popText = `CRITICAL! ${damage}`;
+
+          performAttackAnimation(attackerKey, defenderKey, popText, false, isCrit, isMagic);
         }
 
         turn = (turn === 1) ? 2 : 1;
