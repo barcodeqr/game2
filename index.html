@@ -96,6 +96,7 @@
     .damage-pop.miss { color: #3399ff; }
     .damage-pop.crit { color: #ffcc00; font-size: 22px; }
     .damage-pop.magic { color: #d946ef; font-size: 22px; text-shadow: 0 0 8px #e879f9, 2px 2px 0 #000; }
+    .damage-pop.debuff { color: #a855f7; font-size: 20px; }
     @keyframes pop-anim {
       0% { opacity: 0; transform: translate(-50%, 10px) scale(0.5); }
       30% { opacity: 1; transform: translate(-50%, -20px) scale(1.3); }
@@ -106,6 +107,7 @@
     .hp-caution-text { color: #ed8936; font-weight: bold; }
     .hp-danger-text  { color: #e53e3e; font-weight: bold; }
     .plus-stat { color: #38bdf8; font-weight: bold; margin-left: 4px; }
+    .minus-stat { color: #f43f5e; font-weight: bold; margin-left: 4px; }
 
     .btn-pukkuri {
       display: inline-block; padding: 5px 10px; font-size: 11px; font-weight: bold; color: #fff;
@@ -135,8 +137,8 @@
     }
     .btn-battle-cool:disabled { background: #555 !important; border-color: #888 !important; box-shadow: 0 5px 0 #333 !important; opacity: 0.5 !important; cursor: not-allowed !important; }
 
-    .preset-panel { background: #222; padding: 6px; border-radius: 8px; margin: 6px auto; max-width: 420px; font-size: 0.8rem; border: 1px solid #444; }
-    select { background: #333; color: #fff; border: 1px solid #555; padding: 3px; border-radius: 4px; font-size: 0.8rem; max-width: 180px; }
+    .preset-panel { background: #222; padding: 6px; border-radius: 8px; margin: 6px auto; max-width: 440px; font-size: 0.75rem; border: 1px solid #444; }
+    select { background: #333; color: #fff; border: 1px solid #555; padding: 3px; border-radius: 4px; font-size: 0.75rem; max-width: 140px; }
   </style>
 </head>
 <body>
@@ -163,14 +165,34 @@
     <div id="my-room-display" style="margin-top: 4px; font-size: 10px; color: #aaa; cursor: pointer;" onclick="copyMyRoomId()" title="クリックしてコピー"></div>
   </div>
 
-  <!-- プリセット（保存済み編成・削除機能つき）パネル -->
+  <!-- プリセット（保存済み編成・個別キャラ・個別アイテム・削除機能つき）パネル -->
   <div class="preset-panel">
-    <span>💾 編成お気に入り:</span>
-    <select id="preset-select" onchange="loadPreset(this.value)">
-      <option value="">-- 保存した編成を選ぶ --</option>
-    </select>
-    <button class="btn-pukkuri btn-save" onclick="saveCurrentPreset()">今の編成を保存</button>
-    <button class="btn-pukkuri btn-delete-preset" onclick="deleteSelectedPreset()">選択中を削除</button>
+    <div style="margin-bottom:4px;">
+      <span>💾 編成セット:</span>
+      <select id="preset-select" onchange="loadPreset(this.value)">
+        <option value="">-- 保存した編成を選ぶ --</option>
+      </select>
+      <button class="btn-pukkuri btn-save" onclick="saveCurrentPreset()">今の編成を保存</button>
+      <button class="btn-pukkuri btn-delete-preset" onclick="deleteSelectedPreset()">削除</button>
+    </div>
+    <div style="display:flex; justify-content:space-around; border-top:1px dashed #444; padding-top:4px;">
+      <div>
+        <span>👤キャラ単独:</span>
+        <select id="char-preset-select" onchange="loadCharPreset(this.value)">
+          <option value="">-- 選択 --</option>
+        </select>
+        <button class="btn-pukkuri btn-save" onclick="saveCharPreset()">保存</button>
+        <button class="btn-pukkuri btn-delete-preset" onclick="deleteCharPreset()">削除</button>
+      </div>
+      <div>
+        <span>🎒アイテム単独:</span>
+        <select id="item-preset-select" onchange="loadItemPreset(this.value)">
+          <option value="">-- 選択 --</option>
+        </select>
+        <button class="btn-pukkuri btn-save" onclick="saveItemPreset()">保存</button>
+        <button class="btn-pukkuri btn-delete-preset" onclick="deleteItemPreset()">削除</button>
+      </div>
+    </div>
   </div>
 
   <div id="interactive" class="viewport">
@@ -311,7 +333,6 @@
       const h = hashString(code);
       const name = prefixList[h % prefixList.length] + suffixList[(h >> 3) % suffixList.length];
       
-      // ステータス総数が 8,000 ～ 50,000 になるように調整
       const hp = (h % 20000) + 15000;
       const atk = ((h >> 2) % 12000) + 5000;
       const def = ((h >> 4) % 8000) + 2000;
@@ -319,12 +340,13 @@
       const eva = ((h >> 8) % 15) / 100;
       const crt = ((h >> 10) % 20) / 100;
       
-      const totalScore = hp + atk + def + spd; // 8,000〜50,000の範囲に対応
+      // レア度計算：HPを2分の1にした値 ＋ 攻撃力 ＋ 防御力 ＋ 素早さ
+      const totalScore = Math.floor(hp / 2) + atk + def + spd; 
       let rarity = 1;
-      if (totalScore >= 42000) rarity = 5;
-      else if (totalScore >= 33000) rarity = 4;
-      else if (totalScore >= 23000) rarity = 3;
-      else if (totalScore >= 15000) rarity = 2;
+      if (totalScore >= 34000) rarity = 5;
+      else if (totalScore >= 26000) rarity = 4;
+      else if (totalScore >= 18000) rarity = 3;
+      else if (totalScore >= 12000) rarity = 2;
       else rarity = 1;
 
       return { code, name, imageUrl: `https://robohash.org/${code}.png?set=set1&size=120x120`, hp, atk, def, spd, eva, crt, rarity };
@@ -341,17 +363,17 @@
       const style = auraStyles[rarity] || auraStyles[1];
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50" viewBox="0 0 50 50">
         <rect width="50" height="50" rx="8" fill="${style.bg}" stroke="${style.stroke}" stroke-width="3"/>
-        <text x="25" y="30" font-size="18" text-anchor="middle" fill="#fff">${type === 'hp' ? '❤️' : type === 'atk' ? '⚔️' : type === 'def' ? '🛡️' : type === 'spd' ? '👟' : type === 'eva' ? '🌀' : type === 'magic' ? '🪄' : '✨'}</text>
+        <text x="25" y="30" font-size="18" text-anchor="middle" fill="#fff">${type === 'hp' ? '❤️' : type === 'atk' ? '⚔️' : type === 'def' ? '🛡️' : type === 'spd' ? '👟' : type === 'eva' ? '🌀' : type === 'magic' ? '🪄' : type === 'dark' ? '🕳️' : '✨'}</text>
       </svg>`;
       return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     }
 
     function generateItem(code) {
       const h = hashString(code);
-      // 新規追加の「magic（魔法の杖）」を含めた7種から抽選
-      const types = ['hp', 'atk', 'def', 'spd', 'eva', 'crt', 'magic'];
+      // 新規アイテム「dark（闇の波動：相手の防御力-3000）」を含めた8種から抽選
+      const types = ['hp', 'atk', 'def', 'spd', 'eva', 'crt', 'magic', 'dark'];
       const selectedType = types[h % types.length];
-      let item = { code, type: selectedType, hp: 0, atk: 0, def: 0, spd: 0, eva: 0, crt: 0, magicRate: 0, name: "アイテム", desc: "", rarity: 1 };
+      let item = { code, type: selectedType, hp: 0, atk: 0, def: 0, spd: 0, eva: 0, crt: 0, magicRate: 0, darkDebuff: 0, name: "アイテム", desc: "", rarity: 1 };
       let statRatio = 0;
 
       if (selectedType === 'hp') { item.hp = (h % 5000) + 2000; item.name = "命のハート"; item.desc = `HP+${item.hp}`; statRatio = (item.hp - 2000) / 5000; }
@@ -361,11 +383,16 @@
       else if (selectedType === 'eva') { item.eva = ((h % 15) + 5) / 100; item.name = "幻影の指輪"; item.desc = `回避率+${Math.round(item.eva * 100)}%`; statRatio = (item.eva * 100 - 5) / 15; }
       else if (selectedType === 'crt') { item.crt = ((h % 20) + 5) / 100; item.name = "必殺の指輪"; item.desc = `クリ+${Math.round(item.crt * 100)}%`; statRatio = (item.crt * 100 - 5) / 20; }
       else if (selectedType === 'magic') {
-        // 魔法の杖：発生確率 0%〜20% くらい (5%〜20%の範囲)
         item.magicRate = ((h % 16) + 5) / 100; 
         item.name = "魔法の杖";
         item.desc = `魔法発動率${Math.round(item.magicRate * 100)}% (防無視1.25倍)`;
         statRatio = (item.magicRate * 100 - 5) / 15;
+      }
+      else if (selectedType === 'dark') {
+        item.darkDebuff = 3000;
+        item.name = "闇の波動";
+        item.desc = `敵防御力-${item.darkDebuff}`;
+        statRatio = 0.8; // 固定で高めのレア度目安
       }
 
       item.rarity = Math.min(5, Math.floor(statRatio * 5) + 1);
@@ -515,7 +542,7 @@
       videoElement = document.getElementById("video-element");
       overlayCanvas = document.getElementById("overlay-canvas");
       updateUI();
-      loadPresetList();
+      loadPresetLists();
 
       if (location.hash) {
         const hashId = location.hash.substring(1);
@@ -622,7 +649,7 @@
         (c.hp + (i ? i.hp : 0));
       const maxHp = c.hp + (i ? i.hp : 0);
       const totalAtk = c.atk + (i ? i.atk : 0);
-      const totalDef = c.def + (i ? i.def : 0);
+      const totalDef = Math.max(0, c.def + (i ? i.def : 0) - (i && i.darkDebuff ? 0 : 0)); // 自分へのデバフではないのでステータス画面の防御力自体はそのまま表示するか、あるいは敵の防御を削る形
       const totalSpd = c.spd + (i ? i.spd : 0);
       const totalEva = Math.round((c.eva + (i ? i.eva : 0)) * 100);
       const totalCrt = Math.round((c.crt + (i ? i.crt : 0)) * 100);
@@ -659,6 +686,7 @@
       const spdPlus = i && i.spd > 0 ? `<span class="plus-stat">+${i.spd}</span>` : '';
       const evaPlus = i && i.eva > 0 ? `<span class="plus-stat">+${Math.round(i.eva * 100)}%</span>` : '';
       const crtPlus = i && i.crt > 0 ? `<span class="plus-stat">+${Math.round(i.crt * 100)}%</span>` : '';
+      const darkDesc = i && i.darkDebuff ? `<span class="minus-stat">敵防-${i.darkDebuff}</span>` : '';
 
       cardEl.innerHTML = 
         `<div class="card-line"><b>名前: ${c.name}</b></div>` +
@@ -669,7 +697,7 @@
         `<div class="card-line">素早さ: ${totalSpd}${spdPlus}</div>` +
         `<div class="card-line">回避率: ${totalEva}%${evaPlus}</div>` +
         `<div class="card-line">クリティカル: ${totalCrt}%${crtPlus}</div>` +
-        (i ? `<div class="card-line" style="color:#d946ef; margin-top:4px;">装備: ${i.name} [${i.desc}]</div>` +
+        (i ? `<div class="card-line" style="color:#d946ef; margin-top:4px;">装備: ${i.name} [${i.desc}] ${darkDesc}</div>` +
              `<div class="card-line" style="color:#aaa; font-size:10px;">装備コード：${i.code}</div>` : '');
     }
 
@@ -686,6 +714,7 @@
       sendMyData();
     }
 
+    // --- プリセット（編成セット）機能 ---
     function saveCurrentPreset() {
       let activePlayerKey = roomSelected ? myRole : 'p1';
       let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
@@ -701,22 +730,71 @@
       presets.push({ name: presetName, char: activePlayer.char, item: activePlayer.item, wins: 0, losses: 0 });
       localStorage.setItem('code_battle_presets', JSON.stringify(presets));
       activePresetIndex = presets.length - 1;
-      loadPresetList();
+      loadPresetLists();
       alert('編成と戦績データを保存しました！');
     }
 
-    function loadPresetList() {
+    // --- キャラ単独保存機能 ---
+    function saveCharPreset() {
+      let activePlayerKey = roomSelected ? myRole : 'p1';
+      let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
+      if (!activePlayer.char) { alert('保存するキャラクターがいません。'); return; }
+      const name = prompt('キャラクターの保存名:', activePlayer.char.name);
+      if (!name) return;
+      let list = JSON.parse(localStorage.getItem('code_battle_chars') || '[]');
+      list.push({ name, char: activePlayer.char });
+      localStorage.setItem('code_battle_chars', JSON.stringify(list));
+      loadPresetLists();
+      alert('キャラクターを単独保存しました！');
+    }
+
+    // --- アイテム単独保存機能 ---
+    function saveItemPreset() {
+      let activePlayerKey = roomSelected ? myRole : 'p1';
+      let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
+      if (!activePlayer.item) { alert('保存するアイテムがいません。'); return; }
+      const name = prompt('アイテムの保存名:', activePlayer.item.name);
+      if (!name) return;
+      let list = JSON.parse(localStorage.getItem('code_battle_items') || '[]');
+      list.push({ name, item: activePlayer.item });
+      localStorage.setItem('code_battle_items', JSON.stringify(list));
+      loadPresetLists();
+      alert('アイテムを単独保存しました！');
+    }
+
+    function loadPresetLists() {
+      // 編成セット
       const selectEl = document.getElementById('preset-select');
       selectEl.innerHTML = '<option value="">-- 保存した編成を選ぶ --</option>';
       let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
       presets.forEach((p, index) => {
         const opt = document.createElement('option');
         opt.value = index;
-        const wins = p.wins || 0;
-        const losses = p.losses || 0;
-        opt.innerText = `${p.name} (${wins}勝${losses}敗)`;
+        opt.innerText = `${p.name} (${p.wins || 0}勝${p.losses || 0}敗)`;
         if (activePresetIndex === index) opt.selected = true;
         selectEl.appendChild(opt);
+      });
+
+      // キャラ単独
+      const charSel = document.getElementById('char-preset-select');
+      charSel.innerHTML = '<option value="">-- 選択 --</option>';
+      let chars = JSON.parse(localStorage.getItem('code_battle_chars') || '[]');
+      chars.forEach((c, index) => {
+        const opt = document.createElement('option');
+        opt.value = index;
+        opt.innerText = c.name;
+        charSel.appendChild(opt);
+      });
+
+      // アイテム単独
+      const itemSel = document.getElementById('item-preset-select');
+      itemSel.innerHTML = '<option value="">-- 選択 --</option>';
+      let items = JSON.parse(localStorage.getItem('code_battle_items') || '[]');
+      items.forEach((it, index) => {
+        const opt = document.createElement('option');
+        opt.value = index;
+        opt.innerText = it.name;
+        itemSel.appendChild(opt);
       });
     }
 
@@ -724,33 +802,83 @@
       if (index === "") { activePresetIndex = null; return; }
       activePresetIndex = parseInt(index);
       let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
-      const targetPreset = presets[index];
-      if (targetPreset) {
+      const target = presets[index];
+      if (target) {
         let activePlayerKey = roomSelected ? myRole : 'p1';
         let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
-        activePlayer.char = targetPreset.char;
-        activePlayer.item = targetPreset.item;
+        activePlayer.char = target.char;
+        activePlayer.item = target.item;
         updateUI();
         sendMyData();
       }
     }
 
-    // 個別にプリセットを削除する機能
+    function loadCharPreset(index) {
+      if (index === "") return;
+      let chars = JSON.parse(localStorage.getItem('code_battle_chars') || '[]');
+      const target = chars[index];
+      if (target) {
+        let activePlayerKey = roomSelected ? myRole : 'p1';
+        let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
+        activePlayer.char = target.char;
+        updateUI();
+        sendMyData();
+      }
+    }
+
+    function loadItemPreset(index) {
+      if (index === "") return;
+      let items = JSON.parse(localStorage.getItem('code_battle_items') || '[]');
+      const target = items[index];
+      if (target) {
+        let activePlayerKey = roomSelected ? myRole : 'p1';
+        let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
+        activePlayer.item = target.item;
+        updateUI();
+        sendMyData();
+      }
+    }
+
     function deleteSelectedPreset() {
       if (activePresetIndex === null || isNaN(activePresetIndex)) {
-        alert('削除する編成が選択されていません。プルダウンから選択してください。');
+        alert('削除する編成が選択されていません。');
         return;
       }
       let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
       if (presets[activePresetIndex]) {
-        const targetName = presets[activePresetIndex].name;
-        if (confirm(`「${targetName}」の保存データを削除しますか？`)) {
+        if (confirm(`「${presets[activePresetIndex].name}」の編成を削除しますか？`)) {
           presets.splice(activePresetIndex, 1);
           localStorage.setItem('code_battle_presets', JSON.stringify(presets));
           activePresetIndex = null;
-          loadPresetList();
+          loadPresetLists();
           alert('削除しました。');
         }
+      }
+    }
+
+    function deleteCharPreset() {
+      const charSel = document.getElementById('char-preset-select');
+      const index = charSel.value;
+      if (index === "") { alert('削除するキャラクターが選択されていません。'); return; }
+      let chars = JSON.parse(localStorage.getItem('code_battle_chars') || '[]');
+      if (confirm(`「${chars[index].name}」のキャラクターデータを削除しますか？`)) {
+        chars.splice(index, 1);
+        localStorage.setItem('code_battle_chars', JSON.stringify(chars));
+        loadPresetLists();
+        alert('削除しました。');
+      }
+    }
+
+    function deleteItemPreset() {
+      const itemSel = document.getElementById('item-preset-select');
+      const index = itemSel.value;
+      if (index === "") { alert('削除するアイテムが選択されていません。'); return; }
+      let items = JSON.parse(localStorage.getItem('code_battle_items') || '[]');
+      if (confirm(`「${items[index].name}」のアイテムデータを削除しますか？`)) {
+        items.splice(index, 1);
+        localStorage.setItem('code_battle_items', JSON.stringify(items));
+        loadPresetLists();
+        alert('削除しました。');
       }
     }
 
@@ -764,7 +892,7 @@
           presets[activePresetIndex].losses = (presets[activePresetIndex].losses || 0) + 1;
         }
         localStorage.setItem('code_battle_presets', JSON.stringify(presets));
-        loadPresetList();
+        loadPresetLists();
       }
     }
 
@@ -784,7 +912,7 @@
 
     function getFinalStats(player) {
       const c = player.char;
-      const i = player.item || { hp:0, atk:0, def:0, spd:0, eva:0, crt:0, magicRate:0 };
+      const i = player.item || { hp:0, atk:0, def:0, spd:0, eva:0, crt:0, magicRate:0, darkDebuff:0 };
       const maxHp = c.hp + i.hp;
       return { 
         name: c.name, 
@@ -795,11 +923,12 @@
         spd: c.spd + i.spd, 
         eva: c.eva + i.eva, 
         crt: c.crt + i.crt,
-        magicRate: i.magicRate || 0
+        magicRate: i.magicRate || 0,
+        darkDebuff: i.darkDebuff || 0
       };
     }
 
-    function performAttackAnimation(attackerKey, defenderKey, text, isMiss = false, isCrit = false, isMagic = false) {
+    function performAttackAnimation(attackerKey, defenderKey, text, isMiss = false, isCrit = false, isMagic = false, isDebuff = false) {
       const attackerBox = document.getElementById(`${attackerKey}-img-box`);
       const defenderBox = document.getElementById(`${defenderKey}-img-box`);
       
@@ -816,14 +945,14 @@
       setTimeout(() => {
         defenderBox.classList.add('shake');
         if (isMiss) soundEffects.miss(); 
-        else if (isMagic) {} // 魔法音は発動済み
+        else if (isMagic) {} 
         else if (isCrit) soundEffects.critical(); 
         else soundEffects.damage();
 
         setTimeout(() => defenderBox.classList.remove('shake'), 400);
 
         const popDiv = document.createElement('div');
-        popDiv.className = `damage-pop ${isMiss ? 'miss' : (isMagic ? 'magic' : (isCrit ? 'crit' : ''))}`;
+        popDiv.className = `damage-pop ${isMiss ? 'miss' : (isMagic ? 'magic' : (isCrit ? 'crit' : (isDebuff ? 'debuff' : '')))}`;
         popDiv.innerText = text;
         defenderBox.appendChild(popDiv);
         setTimeout(() => popDiv.remove(), 800);
@@ -859,6 +988,14 @@
       let f1 = getFinalStats(p1);
       let f2 = getFinalStats(p2);
 
+      // バトル開始時に「闇の波動」の効果を適用（相手の防御力をダウン）
+      if (f1.darkDebuff > 0) {
+        f2.def = Math.max(0, f2.def - f1.darkDebuff);
+      }
+      if (f2.darkDebuff > 0) {
+        f1.def = Math.max(0, f1.def - f2.darkDebuff);
+      }
+
       battleState.isBattling = true;
       battleState.p1CurrentHp = f1.hp;
       battleState.p1MaxHp = f1.maxHp;
@@ -870,6 +1007,15 @@
       let turn = (f1.spd >= f2.spd) ? 1 : 2;
       let turnCount = 1;
       let currentSeed = seed;
+
+      // 初回ターン開始時に闇の波動発動演出を挟む
+      setTimeout(() => {
+        if (f1.darkDebuff > 0) {
+          performAttackAnimation('p1', 'p2', `🕳️ 闇の波動! 防御-3000`, false, false, false, true);
+        } else if (f2.darkDebuff > 0) {
+          performAttackAnimation('p2', 'p1', `🕳️ 闇の波動! 防御-3000`, false, false, false, true);
+        }
+      }, 300);
 
       const timer = setInterval(() => {
         if (f1.hp <= 0 || f2.hp <= 0 || turnCount > 25) {
@@ -898,10 +1044,8 @@
           let isMagic = false;
           let isCrit = false;
 
-          // 魔法の杖の発動判定
           if (attacker.magicRate > 0 && randMagic < attacker.magicRate) {
             isMagic = true;
-            // 防御力を無視して自分の攻撃力 × 1.25 倍のダメージ
             damage = Math.floor(attacker.atk * 1.25);
           } else {
             isCrit = randCrit < attacker.crt;
@@ -925,7 +1069,7 @@
 
         turn = (turn === 1) ? 2 : 1;
         turnCount++;
-      }, 1200);
+      }, 1500);
     }
   </script>
 </body>
