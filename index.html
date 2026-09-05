@@ -96,7 +96,7 @@
     .damage-pop.miss { color: #3399ff; }
     .damage-pop.crit { color: #ffcc00; font-size: 22px; }
     .damage-pop.magic { color: #d946ef; font-size: 22px; text-shadow: 0 0 8px #e879f9, 2px 2px 0 #000; }
-    .damage-pop.debuff { color: #a855f7; font-size: 20px; }
+    .damage-pop.debuff { color: #a855f7; font-size: 18px; }
     @keyframes pop-anim {
       0% { opacity: 0; transform: translate(-50%, 10px) scale(0.5); }
       30% { opacity: 1; transform: translate(-50%, -20px) scale(1.3); }
@@ -340,7 +340,6 @@
       const eva = ((h >> 8) % 15) / 100;
       const crt = ((h >> 10) % 20) / 100;
       
-      // レア度計算：HPを2分の1にした値 ＋ 攻撃力 ＋ 防御力 ＋ 素早さ
       const totalScore = Math.floor(hp / 2) + atk + def + spd; 
       let rarity = 1;
       if (totalScore >= 34000) rarity = 5;
@@ -370,7 +369,6 @@
 
     function generateItem(code) {
       const h = hashString(code);
-      // 新規アイテム「dark（闇の波動：相手の防御力-3000）」を含めた8種から抽選
       const types = ['hp', 'atk', 'def', 'spd', 'eva', 'crt', 'magic', 'dark'];
       const selectedType = types[h % types.length];
       let item = { code, type: selectedType, hp: 0, atk: 0, def: 0, spd: 0, eva: 0, crt: 0, magicRate: 0, darkDebuff: 0, name: "アイテム", desc: "", rarity: 1 };
@@ -392,7 +390,7 @@
         item.darkDebuff = 3000;
         item.name = "闇の波動";
         item.desc = `敵防御力-${item.darkDebuff}`;
-        statRatio = 0.8; // 固定で高めのレア度目安
+        statRatio = 0.8;
       }
 
       item.rarity = Math.min(5, Math.floor(statRatio * 5) + 1);
@@ -596,8 +594,8 @@
     }
 
     function updateUI() {
-      renderCard('p1', p1);
-      renderCard('p2', p2);
+      renderCard('p1', p1, p2);
+      renderCard('p2', p2, p1);
 
       if (!roomSelected) {
         document.getElementById('p1-char-btn').disabled = false;
@@ -625,7 +623,7 @@
       }
     }
 
-    function renderCard(playerKey, player) {
+    function renderCard(playerKey, player, opponent) {
       const cardEl = document.getElementById(`${playerKey}-card`);
       const imgBoxEl = document.getElementById(`${playerKey}-img-box`);
       const charStarsEl = document.getElementById(`${playerKey}-char-stars`);
@@ -649,7 +647,15 @@
         (c.hp + (i ? i.hp : 0));
       const maxHp = c.hp + (i ? i.hp : 0);
       const totalAtk = c.atk + (i ? i.atk : 0);
-      const totalDef = Math.max(0, c.def + (i ? i.def : 0) - (i && i.darkDebuff ? 0 : 0)); // 自分へのデバフではないのでステータス画面の防御力自体はそのまま表示するか、あるいは敵の防御を削る形
+      
+      let baseDef = c.def + (i ? i.def : 0);
+      // 相手が「闇の波動」を持っていた場合、自分の防御力を下げる表示（-3000）にする
+      let debuffVal = 0;
+      if (opponent && opponent.item && opponent.item.darkDebuff) {
+        debuffVal = opponent.item.darkDebuff;
+      }
+      let displayedDef = Math.max(0, baseDef - debuffVal);
+
       const totalSpd = c.spd + (i ? i.spd : 0);
       const totalEva = Math.round((c.eva + (i ? i.eva : 0)) * 100);
       const totalCrt = Math.round((c.crt + (i ? i.crt : 0)) * 100);
@@ -683,21 +689,21 @@
       const hpPlus = i && i.hp > 0 ? `<span class="plus-stat">+${i.hp}</span>` : '';
       const atkPlus = i && i.atk > 0 ? `<span class="plus-stat">+${i.atk}</span>` : '';
       const defPlus = i && i.def > 0 ? `<span class="plus-stat">+${i.def}</span>` : '';
+      const defMinusDisplay = debuffVal > 0 ? `<span class="minus-stat">(-${debuffVal})</span>` : '';
       const spdPlus = i && i.spd > 0 ? `<span class="plus-stat">+${i.spd}</span>` : '';
       const evaPlus = i && i.eva > 0 ? `<span class="plus-stat">+${Math.round(i.eva * 100)}%</span>` : '';
       const crtPlus = i && i.crt > 0 ? `<span class="plus-stat">+${Math.round(i.crt * 100)}%</span>` : '';
-      const darkDesc = i && i.darkDebuff ? `<span class="minus-stat">敵防-${i.darkDebuff}</span>` : '';
 
       cardEl.innerHTML = 
         `<div class="card-line"><b>名前: ${c.name}</b></div>` +
         `<div class="card-line" style="color:#aaa; font-size:10px;">コード：${c.code}</div>` +
         `<div class="card-line">HP: <span id="${playerKey}-hp-val" class="${hpClass}">${totalHp}</span>/${maxHp}${hpPlus}</div>` +
         `<div class="card-line">攻撃力: ${totalAtk}${atkPlus}</div>` +
-        `<div class="card-line">防御力: ${totalDef}${defPlus}</div>` +
+        `<div class="card-line">防御力: ${displayedDef}${defPlus} ${defMinusDisplay}</div>` +
         `<div class="card-line">素早さ: ${totalSpd}${spdPlus}</div>` +
         `<div class="card-line">回避率: ${totalEva}%${evaPlus}</div>` +
         `<div class="card-line">クリティカル: ${totalCrt}%${crtPlus}</div>` +
-        (i ? `<div class="card-line" style="color:#d946ef; margin-top:4px;">装備: ${i.name} [${i.desc}] ${darkDesc}</div>` +
+        (i ? `<div class="card-line" style="color:#d946ef; margin-top:4px;">装備: ${i.name} [${i.desc}]</div>` +
              `<div class="card-line" style="color:#aaa; font-size:10px;">装備コード：${i.code}</div>` : '');
     }
 
@@ -714,7 +720,6 @@
       sendMyData();
     }
 
-    // --- プリセット（編成セット）機能 ---
     function saveCurrentPreset() {
       let activePlayerKey = roomSelected ? myRole : 'p1';
       let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
@@ -734,7 +739,6 @@
       alert('編成と戦績データを保存しました！');
     }
 
-    // --- キャラ単独保存機能 ---
     function saveCharPreset() {
       let activePlayerKey = roomSelected ? myRole : 'p1';
       let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
@@ -748,7 +752,6 @@
       alert('キャラクターを単独保存しました！');
     }
 
-    // --- アイテム単独保存機能 ---
     function saveItemPreset() {
       let activePlayerKey = roomSelected ? myRole : 'p1';
       let activePlayer = (activePlayerKey === 'p1') ? p1 : p2;
@@ -763,7 +766,6 @@
     }
 
     function loadPresetLists() {
-      // 編成セット
       const selectEl = document.getElementById('preset-select');
       selectEl.innerHTML = '<option value="">-- 保存した編成を選ぶ --</option>';
       let presets = JSON.parse(localStorage.getItem('code_battle_presets') || '[]');
@@ -775,7 +777,6 @@
         selectEl.appendChild(opt);
       });
 
-      // キャラ単独
       const charSel = document.getElementById('char-preset-select');
       charSel.innerHTML = '<option value="">-- 選択 --</option>';
       let chars = JSON.parse(localStorage.getItem('code_battle_chars') || '[]');
@@ -786,7 +787,6 @@
         charSel.appendChild(opt);
       });
 
-      // アイテム単独
       const itemSel = document.getElementById('item-preset-select');
       itemSel.innerHTML = '<option value="">-- 選択 --</option>';
       let items = JSON.parse(localStorage.getItem('code_battle_items') || '[]');
@@ -934,20 +934,23 @@
       
       if (isMagic) {
         soundEffects.magic();
-      } else {
+      } else if (!isDebuff) {
         soundEffects.attack();
       }
 
       const attackClass = (attackerKey === 'p1') ? 'attack-right' : 'attack-left';
-      attackerBox.classList.add(attackClass);
-      setTimeout(() => attackerBox.classList.remove(attackClass), 400);
+      if (!isDebuff) {
+        attackerBox.classList.add(attackClass);
+        setTimeout(() => attackerBox.classList.remove(attackClass), 400);
+      }
 
       setTimeout(() => {
         defenderBox.classList.add('shake');
         if (isMiss) soundEffects.miss(); 
         else if (isMagic) {} 
         else if (isCrit) soundEffects.critical(); 
-        else soundEffects.damage();
+        else if (!isDebuff) soundEffects.damage();
+        else soundEffects.magic(); // デバフ時は魔法音を代用
 
         setTimeout(() => defenderBox.classList.remove('shake'), 400);
 
@@ -956,7 +959,7 @@
         popDiv.innerText = text;
         defenderBox.appendChild(popDiv);
         setTimeout(() => popDiv.remove(), 800);
-      }, 200);
+      }, isDebuff ? 0 : 200);
     }
 
     function setGameResult(winnerKey, loserKey) {
@@ -1008,7 +1011,7 @@
       let turnCount = 1;
       let currentSeed = seed;
 
-      // 初回ターン開始時に闇の波動発動演出を挟む
+      // 初回ターン開始時の演出（HPは減らさず演出のみ行う）
       setTimeout(() => {
         if (f1.darkDebuff > 0) {
           performAttackAnimation('p1', 'p2', `🕳️ 闇の波動! 防御-3000`, false, false, false, true);
